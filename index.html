@@ -278,7 +278,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.16.1";
+const APP_VERSION = "1.16.2";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -861,6 +861,7 @@ function holdBtn(label){ return `<div class="row"><button data-act="record">${la
 /* ===================== CUSTOMERS ===================== */
 function lastOrder(c){ return (c.orders||[]).reduce((m,o)=>(o.date||"")>m?o.date:m, ""); }
 function lastSvc(c){ return (c.services||[]).reduce((m,s)=>(s.date||"")>m?s.date:m, ""); }
+function lastActive(c){ const o=lastOrder(c), s=lastSvc(c); return o>s?o:s; }
 function todayIso(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function apptMin(t){ const m=/(\d{1,2}):(\d{2})\s*([AP]M)?/i.exec(t||""); if(!m) return 0; let h=+m[1]%12; if(/p/i.test(m[3]||"")) h+=12; return h*60+ +m[2]; }
 function apptsOf(c){ return (c.orders||[]).filter(o=>o.appt&&o.appt.date&&!o.appt.cancelled).map(o=>({c, o, a:o.appt})); }
@@ -874,7 +875,7 @@ function renderCustomers(){
   if(state.openId){ const c = db.customers.find(x=>x.id===state.openId); if(c) return renderCustomer(el,c); state.openId=null; }
   const q = (state.q||"").toLowerCase();
   const list = db.customers.filter(c=>!q || (c.name+" "+(c.email||"")+" "+(c.phone||"")).toLowerCase().includes(q))
-    .sort((a,b)=>lastOrder(b).localeCompare(lastOrder(a)) || lastSvc(b).localeCompare(lastSvc(a)) || a.name.localeCompare(b.name));
+    .sort((a,b)=>lastActive(b).localeCompare(lastActive(a)) || a.name.localeCompare(b.name));
   const up = upcomingAppts();
   el.innerHTML = `
   ${up.length?`<div class="card"><h2>Upcoming appointments</h2><ul class="clean">${up.slice(0,12).map(x=>{ const lu=lastUsed(x.c);
