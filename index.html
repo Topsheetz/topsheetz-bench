@@ -278,7 +278,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.12.0";
+const APP_VERSION = "1.12.1";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -1334,7 +1334,7 @@ function renderData(){
       <button class="primary" id="zSync">Sign in with Google</button>`}
   </div>
   <div class="card"><h2>On this device</h2><p>${n} customer${n===1?"":"s"}, ${s} service record${s===1?"":"s"}.</p>
-    <p class="note">Customer records are stored only on this device. Nothing is uploaded. The only internet use is the weather lookup, which sends a place name and dates.</p></div>
+    <p class="note">${Sync.on()?"Records are kept on this device and synced to the TopSheetz Google Drive. The app can only open its own sync file there.":"Customer records are stored only on this device. Nothing is uploaded."} The weather lookup sends only a place name and dates.</p></div>
   <div class="card"><h2>Move records between stations</h2>
     <p class="note">Save a transfer file, send it to the other station (Google Drive, Nearby Share, email, USB) and bring it in there. Matching customers are merged; the newer entry wins.</p>
     <div class="row"><button class="primary" id="zExport">Save transfer file</button>
