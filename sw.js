@@ -1,6 +1,6 @@
 // TopSheetz Bench offline support. Pages load fresh from the web when online and fall back to the
 // saved copy when offline, so updates show up on the next open. Bump CACHE when files change.
-const CACHE = "ts-bench-1.14.0";
+const CACHE = "ts-bench-1.15.0";
 const SHELL = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())); });

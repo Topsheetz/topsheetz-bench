@@ -278,7 +278,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.14.0";
+const APP_VERSION = "1.15.0";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -813,12 +813,20 @@ const blank = v=> v==null || v==="";
 const isBoardName = name=>{ const f = findSki(name||""); return !f.unknown && f.ski[5]==="board"; };
 const gearKind = g=> g.kind || (isBoardName(g.gear) ? "board" : "ski");
 const fmtAng = v=> blank(v) ? "–" : (+v>0?"+":"")+v+"°";
-const boardText = g=> [g.stance, (!blank(g.front)||!blank(g.rear)) ? "front "+fmtAng(g.front)+" / rear "+fmtAng(g.rear) : ""].filter(Boolean).join(" · ");
+// Burton Channel: no holes or marks, so each binding's position is measured from the board centre (cm).
+const chWidth = g=> blank(g.frontPos)||blank(g.rearPos) ? null : Math.round((+g.frontPos + +g.rearPos)*10)/10;
+const chSetback = g=> blank(g.frontPos)||blank(g.rearPos) ? null : Math.round((+g.rearPos - +g.frontPos)/2*10)/10;
+const chText = g=> g.mount!=="channel" ? "" : "Burton Channel"+(g.chType?" ("+g.chType+")":"")
+  + (!blank(g.frontPos)||!blank(g.rearPos) ? ": front "+(blank(g.frontPos)?"–":g.frontPos)+" cm / rear "+(blank(g.rearPos)?"–":g.rearPos)+" cm from centre" : "")
+  + (chWidth(g)!=null ? " · stance width "+chWidth(g)+" cm, setback "+chSetback(g)+" cm" : "");
+const boardText = g=> [g.stance, (!blank(g.front)||!blank(g.rear)) ? "front "+fmtAng(g.front)+" / rear "+fmtAng(g.rear) : "", chText(g)].filter(Boolean).join(" · ");
 function selectGear(c, i){
   const L = gearList(c); if(!L.length){ c.gear = c.binding = c.style = ""; c.kind = "ski"; c.front = c.rear = null; c.stance = ""; c.gearSel = 0; return; }
   i = Math.max(0, Math.min(L.length-1, +i||0)); const g = L[i];
   c.gearList = L; c.gearSel = i; c.gear = g.gear; c.binding = g.binding; c.style = g.style;
-  c.kind = gearKind(g); c.front = c.kind==="board" ? g.front : null; c.rear = c.kind==="board" ? g.rear : null; c.stance = c.kind==="board" ? (g.stance||"") : "";
+  const bd = gearKind(g)==="board";
+  c.kind = bd?"board":"ski"; c.front = bd ? g.front : null; c.rear = bd ? g.rear : null; c.stance = bd ? (g.stance||"") : "";
+  c.mount = bd ? (g.mount||"") : ""; c.chType = bd ? (g.chType||"") : ""; c.frontPos = bd && g.mount==="channel" ? g.frontPos : null; c.rearPos = bd && g.mount==="channel" ? g.rearPos : null;
 }
 const gearLabel = g=> [g.gear||"Unnamed ski or board", styleName(g.style)].filter(Boolean).join(" · ");
 const waxName = w=> w.primary.name.replace("Beaver Wax ","") + (w.under?" over "+w.under.name.replace("Beaver Wax ",""):"");
@@ -827,7 +835,8 @@ function recFor(c){
   const t = state.ticket, sk = c.skier||{}, r = {}, src = {}, g = {};
   if((c.kind||gearKind(c))==="board"){
     if(!blank(c.front)) r.front = c.front; if(!blank(c.rear)) r.rear = c.rear; if(c.stance) r.stance = c.stance;
-    if(r.front!=null || r.rear!=null || r.stance) src.board = "profile";
+    if(c.mount==="channel"){ if(!blank(c.frontPos)) r.frontPos = c.frontPos; if(!blank(c.rearPos)) r.rearPos = c.rearPos; }
+    if(r.front!=null || r.rear!=null || r.stance || r.frontPos!=null || r.rearPos!=null) src.board = "profile";
   }
   else if(t.din && t.din.din!=null){ r.din = t.din.din; src.din = t.din.src||"DIN tool"; g.binding = t.din.binding; }
   else {
@@ -872,7 +881,7 @@ function renderCustomers(){
 }
 function lastUsed(c){
   const out = {}; const sv = (c.services||[]).slice().sort((a,b)=>(b.date||"").localeCompare(a.date||""));
-  ["base","side","dinToe","dinHeel","front","rear","stance","wax"].forEach(k=>{ const s = sv.find(x=>x.act && x.act[k]!=null && x.act[k]!==""); if(s) out[k] = {v:s.act[k], d:s.date}; });
+  ["base","side","dinToe","dinHeel","front","rear","stance","frontPos","rearPos","wax"].forEach(k=>{ const s = sv.find(x=>x.act && x.act[k]!=null && x.act[k]!==""); if(s) out[k] = {v:s.act[k], d:s.date}; });
   return out;
 }
 function cmp(act, rec, unit){
@@ -909,6 +918,7 @@ function renderCustomer(el,c){
       <div class="dial"><b>${lu.dinToe?esc(lu.dinToe.v):"–"}</b><small>DIN toe${lu.dinToe?" · "+esc(lu.dinToe.d):""}</small></div>
       <div class="dial"><b>${lu.dinHeel?esc(lu.dinHeel.v):"–"}</b><small>DIN heel${lu.dinHeel?" · "+esc(lu.dinHeel.d):""}</small></div>`}
     </div>
+    ${(c.kind||gearKind(c))==="board" && (lu.frontPos||lu.rearPos) ? `<p class="note">Burton Channel positions: front ${lu.frontPos?esc(lu.frontPos.v):"–"} cm / rear ${lu.rearPos?esc(lu.rearPos.v):"–"} cm from centre${lu.frontPos&&lu.rearPos?" · stance width "+esc(chWidth({frontPos:lu.frontPos.v,rearPos:lu.rearPos.v}))+" cm":""}</p>` : ""}
     <p class="note">${lu.wax?"Last wax: "+esc(lu.wax.v)+" ("+esc(lu.wax.d)+")":"No wax logged yet."}</p>
     <button class="primary" data-act="svc">Log a service</button>
   </div>
@@ -920,7 +930,8 @@ function renderCustomer(el,c){
       <div class="kv">
         <div><span class="k">Base edge</span>${cmp(a.base,r.base,"°")}</div><div><span class="k">Side edge</span>${cmp(a.side,r.side,"°")}</div>
         ${svcKind(s)==="board"
-          ? `<div><span class="k">Front / rear binding</span>${cmp(a.front,r.front,"°")} / ${cmp(a.rear,r.rear,"°")}</div><div><span class="k">Ride direction</span>${cmp(a.stance,r.stance,"")}</div>`
+          ? `<div><span class="k">Front / rear binding</span>${cmp(a.front,r.front,"°")} / ${cmp(a.rear,r.rear,"°")}</div><div><span class="k">Ride direction</span>${cmp(a.stance,r.stance,"")}</div>
+             ${(s.mount==="channel"||!blank(a.frontPos)||!blank(a.rearPos))?`<div><span class="k">Channel positions (cm from centre)</span>${cmp(a.frontPos,r.frontPos,"")} / ${cmp(a.rearPos,r.rearPos,"")}</div>`:""}`
           : `<div><span class="k">DIN toe / heel</span>${cmp(a.dinToe,r.din,"")} / ${cmp(a.dinHeel,r.din,"")}</div>`}
         <div><span class="k">Wax</span>${cmp(a.wax,r.wax,"")}${a.iron?` <span class="note">· ${esc(a.iron)}°C</span>`:""}</div>
       </div>${s.notes?`<p class="note">${esc(s.notes)}</p>`:""}</li>`;}).join("")}</ul>
@@ -950,13 +961,26 @@ function gearRowHtml(i, g){
         <label><span>Rear binding angle (°)</span><input id="fRear${i}" type="number" inputmode="numeric" step="any" placeholder="e.g. -6" value="${esc(blank(g.rear)?"":g.rear)}"></label>
       </div>
       <p class="note" style="margin-bottom:0">Ride direction: Regular = left foot forward, Goofy = right foot forward. Angles toward the nose are +, toward the tail are −.</p>
+      <label style="margin-top:.5rem"><span>Mounting system</span><select id="fMount${i}"><option value="">Inserts (4x4 / 2x4)</option><option value="channel" ${g.mount==="channel"?"selected":""}>Burton Channel</option></select></label>
+      <div id="fCh${i}" ${g.mount==="channel"?"":"hidden"}>
+        <div class="grid" style="margin-top:.4rem">
+          <label style="grid-column:1/-1"><span>Channel bindings</span><select id="fChType${i}"><option value="">Not set</option><option ${g.chType==="EST"?"selected":""}>EST</option><option ${g.chType==="Re:Flex with Channel disc"?"selected":""}>Re:Flex with Channel disc</option></select></label>
+          <label><span>Front binding position (cm from centre)</span><input id="fFPos${i}" type="number" inputmode="decimal" step="any" min="0" placeholder="e.g. 26" value="${esc(blank(g.frontPos)?"":g.frontPos)}"></label>
+          <label><span>Rear binding position (cm from centre)</span><input id="fRPos${i}" type="number" inputmode="decimal" step="any" min="0" placeholder="e.g. 28" value="${esc(blank(g.rearPos)?"":g.rearPos)}"></label>
+        </div>
+        <p class="note" id="fChCalc${i}" style="margin-bottom:0"></p>
+      </div>
     </div>
     <label style="margin-top:.4rem"><span>Riding style</span><select id="fStyle${i}"><option value="">Not set</option>${STYLES.map(t=>`<option value="${t[0]}" ${g.style===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></label></div>`;
 }
 // show the ski or snowboard fields for each gear row
 function syncGearSections(){
   document.querySelectorAll("#fGearRows [data-grow]").forEach(el=>{ const i = el.dataset.grow, b = $("fKind"+i).value==="board";
-    $("fSki"+i).hidden = b; $("fBrd"+i).hidden = !b; });
+    $("fSki"+i).hidden = b; $("fBrd"+i).hidden = !b;
+    const ch = b && $("fMount"+i).value==="channel"; $("fCh"+i).hidden = !ch;
+    const g = {frontPos:num($("fFPos"+i).value), rearPos:num($("fRPos"+i).value)};
+    $("fChCalc"+i).textContent = "Measure along the board from its centre to the centre of each binding (the Channel has no hole numbers or marks)."
+      + (chWidth(g)!=null ? " Stance width "+chWidth(g)+" cm; setback "+chSetback(g)+" cm"+(chSetback(g)>0?" toward the tail.":chSetback(g)<0?" toward the nose.":" (centred).") : ""); });
 }
 function customerForm(c, rows){
   const n = !c; c = c || {name:"",phone:"",email:"",notes:"",skier:{}}; const sk = c.skier||{};
@@ -984,7 +1008,9 @@ function customerForm(c, rows){
   const readRows = ()=>[...document.querySelectorAll("#fGearRows [data-grow]")].map(el=>{ const i = el.dataset.grow;
     const kind = $("fKind"+i).value, b = kind==="board";
     return {kind, gear:$("fGear"+i).value.trim(), binding:(b?$("fBBind"+i):$("fBind"+i)).value.trim(), style:$("fStyle"+i).value,
-      front:b?num($("fFront"+i).value):null, rear:b?num($("fRear"+i).value):null, stance:b?$("fStance"+i).value:""}; });
+      front:b?num($("fFront"+i).value):null, rear:b?num($("fRear"+i).value):null, stance:b?$("fStance"+i).value:"",
+      mount:b?$("fMount"+i).value:"", chType:b&&$("fMount"+i).value==="channel"?$("fChType"+i).value:"",
+      frontPos:b&&$("fMount"+i).value==="channel"?num($("fFPos"+i).value):null, rearPos:b&&$("fMount"+i).value==="channel"?num($("fRPos"+i).value):null}; });
   const drawRows = L=>{
     $("fGearRows").innerHTML = L.map((g,i)=>gearRowHtml(i,g)).join("");
     L.forEach((g,i)=>{ combo("fGear"+i, SKIS.map(x=>x[0]+" — "+x[1]), "Not in the list. Keep what you typed.");
@@ -996,7 +1022,9 @@ function customerForm(c, rows){
   $("fAddGear").onclick = ()=>{ const L = readRows(); L.push({gear:"",binding:"",style:""}); drawRows(L); preview(); const k = L.length-1; $("fGear"+k).focus(); };
   $("fGearRows").addEventListener("change", e=>{
     // picking a snowboard model switches the row to Snowboard on its own
-    if(e.target.dataset.gearpick!=null){ const i = e.target.dataset.gearpick; if(isBoardName(e.target.value)) $("fKind"+i).value = "board"; else if(findSki(e.target.value).unknown===false) $("fKind"+i).value = "ski"; }
+    if(e.target.dataset.gearpick!=null){ const i = e.target.dataset.gearpick;
+      if(isBoardName(e.target.value)){ $("fKind"+i).value = "board"; if(/^burton/i.test(e.target.value) && !$("fMount"+i).value) $("fMount"+i).value = "channel"; }
+      else if(findSki(e.target.value).unknown===false) $("fKind"+i).value = "ski"; }
     syncGearSections(); preview();
   });
   $("fGearRows").addEventListener("click", e=>{ const b = e.target.closest("[data-rmgear]"); if(!b) return;
@@ -1020,9 +1048,10 @@ function customerForm(c, rows){
       const en = []; if(!g.gear) en.push("ski or board"); if(!g.style) en.push("riding style");
       const head = rowsNow.length>1 ? `<p style="margin:.6rem 0 .2rem"><b>Ski or board ${i+1}</b>${g.gear?" · "+esc(g.gear):""}</p>` : "";
       const brd = g.kind==="board" ? `<div class="readout"><div class="dial" style="background:var(--surface)"><b>${esc(fmtAng(g.front))}</b><small>Front binding</small></div><div class="dial" style="background:var(--surface)"><b>${esc(fmtAng(g.rear))}</b><small>Rear binding</small></div><div class="dial" style="background:var(--surface)"><b style="font-size:1.4rem">${esc(g.stance||"–")}</b><small>Ride direction</small></div></div>` : "";
-      if(en.length) return head+brd+`<p class="note">Edge angles need: ${en.join(", ")}.</p>`;
+      const chl = g.kind==="board" && chText(g) ? `<p class="note">${esc(chText(g))}</p>` : "";
+      if(en.length) return head+brd+chl+`<p class="note">Edge angles need: ${en.join(", ")}.</p>`;
       const f = findSki(g.gear), e = edgeAdvice(f.ski, g.style), gr = grindAdvice(f.ski, f.unknown || f.ski[0]==="Other ski");
-      return head+brd+`<div class="readout"><div class="dial" style="background:var(--surface)"><b>${e.recBase}°</b><small>Base edge</small></div><div class="dial" style="background:var(--surface)"><b>${e.recSide}°</b><small>Side edge</small></div></div>
+      return head+brd+chl+`<div class="readout"><div class="dial" style="background:var(--surface)"><b>${e.recBase}°</b><small>Base edge</small></div><div class="dial" style="background:var(--surface)"><b>${e.recSide}°</b><small>Side edge</small></div></div>
         ${gr.level==="no"?`<div class="warn"><strong>Not for a flat base grind.</strong> See the Edges tab for the maker’s instruction.</div>`:""}`;
     }).join("");
     $("fRec").innerHTML = `<h3 style="margin-top:0">Recommended settings</h3>${din}${edge}<p class="note" style="margin-bottom:0">${skiRows.length && rowsNow.length>1?"DIN is checked against the first ski’s binding. ":""}These fill the DIN and Edges tabs, and the service form, when this customer is on the bench.</p>`;
@@ -1035,7 +1064,7 @@ function customerForm(c, rows){
     const rec = n ? {id:uid(), services:[], orders:[]} : c;
     Object.assign(rec, {name, phone:$("fPhone").value.trim(), email:$("fEmail").value.trim().toLowerCase(), notes:$("fNotes").value.trim(),
       skier:{weightLb:num($("fW").value), heightIn:((num($("fHf").value)||0)*12+(num($("fHi").value)||0))||null, age:num($("fAge").value), bsl:num($("fBsl").value), type:$("fType").value===""?null:+$("fType").value},
-      gearList:readRows().filter(g=>g.gear||g.binding||g.style||g.stance||g.front!=null||g.rear!=null), updatedAt:Date.now()});
+      gearList:readRows().filter(g=>g.gear||g.binding||g.style||g.stance||g.front!=null||g.rear!=null||g.mount), updatedAt:Date.now()});
     selectGear(rec, Math.min(rec.gearSel||0, Math.max(rec.gearList.length-1,0)));
     if(n) db.customers.push(rec);
     save(); state.openId = rec.id; state.form = null; chip(); renderCustomers();
@@ -1044,11 +1073,12 @@ function customerForm(c, rows){
 }
 const SKI_ROWS = [["base","Base edge","°"],["side","Side edge","°"],["dinToe","DIN toe",""],["dinHeel","DIN heel",""],["wax","Wax",""],["iron","Iron","°C"]];
 const BOARD_ROWS = [["base","Base edge","°"],["side","Side edge","°"],["front","Front binding","°"],["rear","Rear binding","°"],["stance","Ride direction",""],["wax","Wax",""],["iron","Iron","°C"]];
+const CHANNEL_ROWS = [["base","Base edge","°"],["side","Side edge","°"],["front","Front binding","°"],["rear","Rear binding","°"],["frontPos","Front position","cm"],["rearPos","Rear position","cm"],["stance","Ride direction",""],["wax","Wax",""],["iron","Iron","°C"]];
 const TEXT_ROWS = ["wax","stance"];
 const svcKind = s=> s.kind || (s.act && (!blank(s.act.front) || !blank(s.act.rear) || s.act.stance) ? "board" : "ski");
 let SVC_ROWS = SKI_ROWS;
 const recKey = k=> k==="dinToe"||k==="dinHeel" ? "din" : k;
-const srcKey = k=> k==="base"||k==="side" ? "edge" : k==="dinToe"||k==="dinHeel" ? "din" : k==="front"||k==="rear"||k==="stance" ? "board" : "wax";
+const srcKey = k=> k==="base"||k==="side" ? "edge" : k==="dinToe"||k==="dinHeel" ? "din" : ["front","rear","stance","frontPos","rearPos"].includes(k) ? "board" : "wax";
 let svcCtx = null;
 function svcDiff(){
   if(!svcCtx) return;
@@ -1062,8 +1092,9 @@ function recCell(k){
 function serviceForm(c, s){
   const n = !s;
   const kind = n ? (c.kind||gearKind(c)) : svcKind(s);
-  SVC_ROWS = kind==="board" ? BOARD_ROWS : SKI_ROWS;
-  if(n){ const R = recFor(c); s = {id:uid(), date:today(), equipment:R.g.equipment||"", binding:R.g.binding||"", order:"", rec:R.r, src:R.src, act:{}, notes:"", kind};
+  const mount = kind!=="board" ? "" : n ? (c.mount||"") : (s.mount || (s.act && (!blank(s.act.frontPos)||!blank(s.act.rearPos)) ? "channel" : ""));
+  SVC_ROWS = kind==="board" ? (mount==="channel" ? CHANNEL_ROWS : BOARD_ROWS) : SKI_ROWS;
+  if(n){ const R = recFor(c); s = {id:uid(), date:today(), equipment:R.g.equipment||"", binding:R.g.binding||"", order:"", rec:R.r, src:R.src, act:{}, notes:"", kind, mount};
     SVC_ROWS.forEach(([k])=>{ s.act[k] = blank(s.rec[recKey(k)]) ? null : s.rec[recKey(k)]; }); }
   s.rec = s.rec||{}; svcCtx = {c, s, n, autoEq:n?s.equipment:null, autoBind:n?s.binding:null};
   const a = s.act||{};
@@ -1080,7 +1111,7 @@ function serviceForm(c, s){
       <output class="recval" id="r_${k}" aria-label="Recommended ${label}">${recCell(k)}</output>
       ${k==="stance"
         ? `<select class="actual" id="a_${k}" aria-label="Actual ${label}"><option value=""></option><option ${a[k]==="Regular"?"selected":""}>Regular</option><option ${a[k]==="Goofy"?"selected":""}>Goofy</option></select>`
-        : `<input class="actual" id="a_${k}" aria-label="Actual ${label}" ${k==="wax"?'':`type="number" inputmode="decimal" step="${k==="front"||k==="rear"?"any":"0.25"}"`} value="${esc(blank(a[k])?"":a[k])}">`}</div>`).join("")}
+        : `<input class="actual" id="a_${k}" aria-label="Actual ${label}" ${k==="wax"?'':`type="number" inputmode="decimal" step="${["front","rear","frontPos","rearPos"].includes(k)?"any":"0.25"}"`} value="${esc(blank(a[k])?"":a[k])}">`}</div>`).join("")}
     <p class="note">${n?"Actual values start at the recommendation. Change any that differ; changed values are outlined in amber.":"Recommended values are as saved with this tune and cannot be changed."}</p>
     <div class="row"><button id="sReset">Set actual to recommended</button></div>
     <label style="margin-top:.6rem"><span>Notes</span><textarea id="sNotes">${esc(s.notes||"")}</textarea></label>
@@ -1090,7 +1121,7 @@ function serviceForm(c, s){
   $("sReset").onclick = ()=>{ SVC_ROWS.forEach(([k])=>{ const rv = s.rec[recKey(k)]; $("a_"+k).value = blank(rv)?"":rv; }); svcDiff(); };
   $("sSave").onclick = ()=>{
     const act = {}; SVC_ROWS.forEach(([k])=>{ const v = $("a_"+k).value.trim(); act[k] = TEXT_ROWS.includes(k) ? v : num(v); });
-    Object.assign(s, {kind,date:$("sDate").value||today(), equipment:$("sEq").value.trim(), binding:$("sBind").value.trim(), order:$("sOrder").value,
+    Object.assign(s, {kind, mount,date:$("sDate").value||today(), equipment:$("sEq").value.trim(), binding:$("sBind").value.trim(), order:$("sOrder").value,
       act, notes:$("sNotes").value.trim(), updatedAt:Date.now()});
     c.services = c.services||[]; if(n) c.services.unshift(s);
     c.updatedAt = Date.now(); save(); if(n) state.ticket = {}; state.form = null; svcCtx = null; toast(n?"Service saved":"Tune updated"); renderCustomers();
