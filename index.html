@@ -278,7 +278,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.15.0";
+const APP_VERSION = "1.16.0";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -859,13 +859,28 @@ function recFor(c){
 function holdBtn(label){ return `<div class="row"><button data-act="record">${label}</button></div>`; }
 
 /* ===================== CUSTOMERS ===================== */
+function todayIso(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function apptMin(t){ const m=/(\d{1,2}):(\d{2})\s*([AP]M)?/i.exec(t||""); if(!m) return 0; let h=+m[1]%12; if(/p/i.test(m[3]||"")) h+=12; return h*60+ +m[2]; }
+function apptsOf(c){ return (c.orders||[]).filter(o=>o.appt&&o.appt.date&&!o.appt.cancelled).map(o=>({c, o, a:o.appt})); }
+function upcomingAppts(){ const t=todayIso(); return db.customers.flatMap(apptsOf).filter(x=>x.a.date>=t).sort((x,y)=>x.a.date.localeCompare(y.a.date)||apptMin(x.a.time)-apptMin(y.a.time)); }
+function apptWhen(a){ const t=todayIso(), d=new Date(t+"T12:00"), n=new Date(d); n.setDate(d.getDate()+1);
+  const tm=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0");
+  const day = a.date===t?"Today":a.date===tm?"Tomorrow":(a.label||a.date);
+  return day+(a.time?" · "+a.time:""); }
 function renderCustomers(){
   const el = $("v-customers"); state.form = null; svcCtx = null;
   if(state.openId){ const c = db.customers.find(x=>x.id===state.openId); if(c) return renderCustomer(el,c); state.openId=null; }
   const q = (state.q||"").toLowerCase();
   const list = db.customers.filter(c=>!q || (c.name+" "+(c.email||"")+" "+(c.phone||"")).toLowerCase().includes(q))
     .sort((a,b)=>a.name.localeCompare(b.name));
+  const up = upcomingAppts();
   el.innerHTML = `
+  ${up.length?`<div class="card"><h2>Upcoming appointments</h2><ul class="clean">${up.slice(0,12).map(x=>{ const lu=lastUsed(x.c);
+    const last = [lu.base?"base "+lu.base.v+"°":"", lu.side?"side "+lu.side.v+"°":"", lu.dinToe?"DIN "+lu.dinToe.v:"", lu.front?"bindings "+fmtAng(lu.front.v)+"/"+fmtAng(lu.rear?lu.rear.v:""):"", lu.wax?lu.wax.v:""].filter(Boolean).join(" · ");
+    return `<li class="pick" data-open="${x.c.id}"><b>${esc(apptWhen(x.a))}</b> · ${esc(x.c.name)}
+      <div class="note">${esc([x.a.service,x.a.location].filter(Boolean).join(" · "))}</div>
+      <div class="note">${last?"Last: "+esc(last):"New customer, no settings on file"}</div></li>`;}).join("")}</ul>
+    <p class="note">Bookings arrive from Shopify through Google sync.</p></div>`:""}
   <div class="card">
     <div class="row"><input id="cQ" placeholder="Search name, email or phone" value="${esc(state.q||"")}" style="flex:1;min-width:180px">
       <button class="primary" data-act="new">Add customer</button></div>
@@ -896,6 +911,8 @@ function renderCustomer(el,c){
   <div class="card">
     <h2>${esc(c.name)}</h2>
     <p class="note">${[c.phone,c.email].filter(Boolean).map(esc).join(" · ")||"No contact details"}</p>
+    ${(()=>{ const t=todayIso(), n=apptsOf(c).filter(x=>x.a.date>=t).sort((x,y)=>x.a.date.localeCompare(y.a.date)||apptMin(x.a.time)-apptMin(y.a.time))[0];
+      return n?`<p class="tag" style="display:inline-block">Booked: ${esc(apptWhen(n.a))}${n.a.service?" · "+esc(n.a.service):""}${n.a.location?" · "+esc(n.a.location):""}</p>`:""; })()}
     ${c.notes?`<p>${esc(c.notes)}</p>`:""}
     <p class="note">Skier: ${skLb(sk)?esc(skLb(sk))+" lb":"weight –"}, ${skIn(sk)?esc(ftIn(skIn(sk))):"height –"}, ${sk.age?"age "+esc(sk.age):"age –"}, ${sk.bsl?"sole "+esc(sk.bsl)+" mm":"sole –"}${sk.type!=null&&sk.type!==""?", "+esc(typeName(sk.type)):""}</p>
     ${(()=>{ const L = gearList(c), sel = Math.min(c.gearSel||0, Math.max(L.length-1,0));
@@ -940,7 +957,7 @@ function renderCustomer(el,c){
   </div>
   <div class="card">
     <h2>Shopify orders</h2>
-    ${(c.orders||[]).length?`<ul class="clean">${c.orders.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(o=>`<li><b>${esc(o.name)}</b> <span class="note">${esc(o.date)}${o.total?" · $"+esc(o.total):""}</span><div class="note">${o.items.map(esc).join(", ")}</div></li>`).join("")}</ul>`
+    ${(c.orders||[]).length?`<ul class="clean">${c.orders.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(o=>`<li><b>${esc(o.name)}</b> <span class="note">${esc(o.date)}${o.total?" · $"+esc(o.total):""}</span><div class="note">${(o.items||[]).map(esc).join(", ")}</div>${o.appt?`<div class="note">Appointment: ${esc(o.appt.label||o.appt.date)}${o.appt.time?" · "+esc(o.appt.time):""}${o.appt.location?" · "+esc(o.appt.location):""}${o.appt.cancelled?" · <b>cancelled</b>":""}</div>`:""}</li>`).join("")}</ul>`
     :'<p class="note">No orders linked. Import an orders export from Shopify to match orders by email.</p>'}
   </div>`;
 }
