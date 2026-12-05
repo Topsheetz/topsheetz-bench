@@ -278,7 +278,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.12.1";
+const APP_VERSION = "1.13.0";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -629,6 +629,27 @@ var Sync = {
   load(){
     try{ this.info = JSON.parse(localStorage.getItem(SYNC_KEY)||"{}")||{}; }catch(e){ this.info = {}; }
     try{ const t = JSON.parse(localStorage.getItem(SYNC_KEY+"_t")||"null"); if(t && t.e>Date.now()+60000){ this.token = t.t; this.exp = t.e; } }catch(e){}
+    // coming back from Google's sign-in page (iPhone / iPad): the token arrives in the address #fragment
+    if(location.hash.indexOf("access_token=")>-1){
+      const h = new URLSearchParams(location.hash.slice(1)); let want = null;
+      try{ want = localStorage.getItem(SYNC_KEY+"_state"); localStorage.removeItem(SYNC_KEY+"_state"); }catch(e){}
+      if(want && h.get("state")===want && h.get("access_token")){
+        this.token = h.get("access_token"); this.exp = Date.now()+(+h.get("expires_in")||3600)*1000; this.info.enabled = true; this.persist();
+      }
+      history.replaceState(null, "", location.pathname+location.search);
+    } else if(location.hash.indexOf("error=")>-1){ history.replaceState(null, "", location.pathname+location.search); this.msg = "Google sign-in was cancelled."; }
+  },
+  // Apple home-screen apps cannot use Google's pop-up reliably, so iPhone and iPad sign in on a full page instead.
+  useRedirect(){ return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1); },
+  signInRedirect(){
+    const st = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g,"");
+    try{ localStorage.setItem(SYNC_KEY+"_state", st); }catch(e){}
+    saveUI();
+    const q = new URLSearchParams({client_id:SYNC_CLIENT_ID, redirect_uri:location.origin+location.pathname, response_type:"token", scope:SYNC_SCOPE,
+      include_granted_scopes:"true", state:st, prompt:this.info.email?"select_account":"consent"});
+    if(this.info.email) q.set("login_hint", this.info.email);
+    location.href = "https://accounts.google.com/o/oauth2/v2/auth?"+q.toString();
+    return new Promise(()=>{});   // the page is leaving
   },
   persist(){ try{ localStorage.setItem(SYNC_KEY, JSON.stringify(this.info)); localStorage.setItem(SYNC_KEY+"_t", JSON.stringify(this.token?{t:this.token,e:this.exp}:null)); }catch(e){} },
   hasToken(){ return !!this.token && Date.now() < this.exp-60000; },
@@ -638,6 +659,7 @@ var Sync = {
       sc.onload = ()=>res(); sc.onerror = ()=>rej(new Error("Google sign-in could not load. Check the connection.")); document.head.appendChild(sc); });
   },
   signIn(){
+    if(this.useRedirect()) return this.signInRedirect();
     return this.loadGis().then(()=>new Promise((res,rej)=>{
       const tc = google.accounts.oauth2.initTokenClient({client_id:SYNC_CLIENT_ID, scope:SYNC_SCOPE, login_hint:this.info.email||undefined,
         callback:r=>{ if(r.error) return rej(new Error(r.error_description||r.error)); this.token = r.access_token; this.exp = Date.now()+(r.expires_in||3600)*1000; this.persist(); res(); },
