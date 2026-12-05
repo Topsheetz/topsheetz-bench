@@ -278,7 +278,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.13.0";
+const APP_VERSION = "1.13.1";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -645,7 +645,7 @@ var Sync = {
     const st = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g,"");
     try{ localStorage.setItem(SYNC_KEY+"_state", st); }catch(e){}
     saveUI();
-    const q = new URLSearchParams({client_id:SYNC_CLIENT_ID, redirect_uri:location.origin+location.pathname, response_type:"token", scope:SYNC_SCOPE,
+    const q = new URLSearchParams({client_id:SYNC_CLIENT_ID, redirect_uri:location.origin+location.pathname.replace(/index\.html$/,""), response_type:"token", scope:SYNC_SCOPE,
       include_granted_scopes:"true", state:st, prompt:this.info.email?"select_account":"consent"});
     if(this.info.email) q.set("login_hint", this.info.email);
     location.href = "https://accounts.google.com/o/oauth2/v2/auth?"+q.toString();
