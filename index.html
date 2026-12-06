@@ -129,6 +129,7 @@ ul.svcs>li:first-child{border-top:0}
 .svchead{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
 .kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem .8rem;margin-top:.35rem;font-size:.92rem}
 .kv span.k{color:var(--muted);font-size:.78rem;display:block}
+.olink{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .tag{display:inline-block;font-size:.75rem;border:1px solid var(--line);border-radius:4px;padding:.05rem .35rem;color:var(--muted)}
 .combo{margin-top:.3rem;border:1px solid var(--line);border-radius:8px;background:var(--surface);box-shadow:0 4px 12px var(--drop);max-height:264px;overflow-y:auto}
 .combo button,.combo button:active{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:var(--surface);color:var(--ink);min-height:44px;padding:.55rem .7rem;white-space:normal;box-shadow:none;transform:none;font-weight:400;text-shadow:none}
@@ -278,7 +279,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.16.3";
+const APP_VERSION = "1.17.0";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -862,6 +863,8 @@ function holdBtn(label){ return `<div class="row"><button data-act="record">${la
 function lastOrder(c){ return (c.orders||[]).reduce((m,o)=>(o.date||"")>m?o.date:m, ""); }
 function lastSvc(c){ return (c.services||[]).reduce((m,s)=>(s.date||"")>m?s.date:m, ""); }
 function lastActive(c){ const o=lastOrder(c), s=lastSvc(c); return o>s?o:s; }
+const SHOPIFY_ADMIN = "https://admin.shopify.com/store/e7153b-dd/orders";
+function orderUrl(o){ return o.id ? SHOPIFY_ADMIN+"/"+encodeURIComponent(o.id) : SHOPIFY_ADMIN+"?query="+encodeURIComponent(o.name||""); }
 function todayIso(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function apptMin(t){ const m=/(\d{1,2}):(\d{2})\s*([AP]M)?/i.exec(t||""); if(!m) return 0; let h=+m[1]%12; if(/p/i.test(m[3]||"")) h+=12; return h*60+ +m[2]; }
 function apptsOf(c){ return (c.orders||[]).filter(o=>o.appt&&o.appt.date&&!o.appt.cancelled).map(o=>({c, o, a:o.appt})); }
@@ -960,8 +963,9 @@ function renderCustomer(el,c){
   </div>
   <div class="card">
     <h2>Shopify orders</h2>
-    ${(c.orders||[]).length?`<ul class="clean">${c.orders.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(o=>`<li><b>${esc(o.name)}</b> <span class="note">${esc(o.date)}${o.total?" · $"+esc(o.total):""}</span><div class="note">${(o.items||[]).map(esc).join(", ")}</div>${o.appt?`<div class="note">Appointment: ${esc(o.appt.label||o.appt.date)}${o.appt.time?" · "+esc(o.appt.time):""}${o.appt.location?" · "+esc(o.appt.location):""}${o.appt.cancelled?" · <b>cancelled</b>":""}</div>`:""}</li>`).join("")}</ul>`
+    ${(c.orders||[]).length?`<ul class="clean">${c.orders.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(o=>`<li><a class="olink" href="${esc(orderUrl(o))}" target="_blank" rel="noopener"><b>${esc(o.name)}</b> ↗</a> <span class="note">${esc(o.date)}${o.total?" · $"+esc(o.total):""}</span><div class="note">${(o.items||[]).map(esc).join(", ")}</div>${o.appt?`<div class="note">Appointment: ${esc(o.appt.label||o.appt.date)}${o.appt.time?" · "+esc(o.appt.time):""}${o.appt.location?" · "+esc(o.appt.location):""}${o.appt.cancelled?" · <b>cancelled</b>":""}</div>`:""}</li>`).join("")}</ul>`
     :'<p class="note">No orders linked. Import an orders export from Shopify to match orders by email.</p>'}
+    ${(c.orders||[]).length?'<p class="note">Tap an order to open it in Shopify, where you can mark it fulfilled.</p>':""}
   </div>`;
 }
 function gearRowHtml(i, g){

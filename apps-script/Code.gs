@@ -37,6 +37,7 @@ function syncBookings() {
   if (!lock.tryLock(20000)) return;
   try {
     const props = PropertiesService.getScriptProperties();
+    if (props.getProperty('SCHEMA') !== '2') { props.deleteProperty('SINCE'); props.setProperty('SCHEMA', '2'); }   // re-read recent orders once to pick up order links
     const since = props.getProperty('SINCE') || new Date(Date.now() - FIRST_RUN_DAYS * 864e5).toISOString();
     const startedAt = new Date(Date.now() - 60000).toISOString();   // small overlap so nothing slips between runs
 
@@ -102,7 +103,7 @@ function mergeOrders(db, orders, now) {
 }
 
 function orderEntry_(o) {
-  const items = [], entry = { name: o.name, date: String(o.createdAt || '').slice(0, 10), total: Number((o.totalPriceSet && o.totalPriceSet.shopMoney.amount) || 0).toFixed(2), items };
+  const items = [], entry = { name: o.name, id: String(o.legacyResourceId || ''), date: String(o.createdAt || '').slice(0, 10), total: Number((o.totalPriceSet && o.totalPriceSet.shopMoney.amount) || 0).toFixed(2), items };
   ((o.lineItems && o.lineItems.nodes) || []).forEach(li => {
     items.push((li.quantity || 1) + ' × ' + li.name);
     if (/tun|wax|edge|grind/i.test(li.name)) entry.tuning = true;
@@ -113,6 +114,7 @@ function orderEntry_(o) {
     }
   });
   if (!entry.tuning) delete entry.tuning;
+  if (!entry.id) delete entry.id;
   return entry;
 }
 
@@ -145,7 +147,7 @@ function getToken_() {
   return j.access_token;
 }
 
-const ORDERS_QUERY = 'query($q:String!,$after:String){ orders(first:50, after:$after, query:$q, sortKey:UPDATED_AT){ nodes{ name createdAt cancelledAt totalPriceSet{shopMoney{amount}} customer{ id displayName firstName lastName defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber} } lineItems(first:20){ nodes{ name quantity customAttributes{key value} } } } pageInfo{hasNextPage endCursor} } }';
+const ORDERS_QUERY = 'query($q:String!,$after:String){ orders(first:50, after:$after, query:$q, sortKey:UPDATED_AT){ nodes{ legacyResourceId name createdAt cancelledAt totalPriceSet{shopMoney{amount}} customer{ id displayName firstName lastName defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber} } lineItems(first:20){ nodes{ name quantity customAttributes{key value} } } } pageInfo{hasNextPage endCursor} } }';
 
 function fetchOrders_(since) {
   const out = []; let after = null;
@@ -174,3 +176,15 @@ function findSyncFile_() {
 }
 
 function stamp_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
+
+/** Prints what the last run did and what is in the sync file (names only, no secrets). */
+function status() {
+  const p = PropertiesService.getScriptProperties();
+  Logger.log('Last result: ' + p.getProperty('LAST_RESULT') + ' | since: ' + p.getProperty('SINCE'));
+  const files = []; const it = DriveApp.getFilesByName(SYNC_FILE);
+  while (it.hasNext()) { const f = it.next(); files.push(f.getId().slice(0, 6) + ' ' + f.getLastUpdated() + (f.isTrashed() ? ' (trashed)' : '')); }
+  Logger.log('Sync files: ' + files.length + ' ' + files.join(' ; '));
+  const f = findSyncFile_(); if (!f) return;
+  const db = JSON.parse(f.getBlob().getDataAsString() || '{}');
+  (db.customers || []).forEach(c => Logger.log(c.name + ' | id ' + c.id + ' | orders ' + (c.orders || []).map(o => o.name + (o.appt ? '*' : '')).join(',')));
+}
