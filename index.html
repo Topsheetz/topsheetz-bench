@@ -192,6 +192,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
       <label style="grid-column:1/-1"><span>Binding (type to search by brand)</span><input id="dBind" placeholder="e.g. Marker Griffon 13" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="combo" id="dBindList" hidden></div></label>
       <label><span>Binding scale min</span><input id="dMin" type="number" inputmode="decimal" step="0.25"></label>
       <label><span>Binding scale max</span><input id="dMax" type="number" inputmode="decimal" step="0.25"></label>
+      <p class="note" id="dBindType" style="grid-column:1/-1;margin:0"></p>
     </div>
     <div class="row" style="margin-top:.8rem">
       <button class="primary" id="dGo">Calculate setting</button>
@@ -206,7 +207,9 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
   <div class="card">
     <h2>Ski or board</h2>
     <div class="grid">
-      <label style="grid-column:1/-1"><span>Brand and model (type to search)</span><input id="eModel" placeholder="e.g. Rossignol Hero" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="combo" id="eModelList" hidden></div></label>
+      <label style="grid-column:1/-1"><span>Brand</span><input id="eBrand" placeholder="e.g. Rossignol" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="combo" id="eBrandList" hidden></div></label>
+      <label style="grid-column:1/-1"><span>Model (type to search)</span><input id="eModelPick" placeholder="e.g. Experience" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="combo" id="eModelPickList" hidden></div></label>
+      <input type="hidden" id="eModel">
       <label><span>Riding style</span><select id="eStyle"></select></label>
     </div>
     <div class="row" style="margin-top:.8rem"><button class="primary" id="eGo">Show angles</button><button id="eLoad">Fill from customer on the bench</button></div>
@@ -279,7 +282,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.17.0";
+const APP_VERSION = "1.18.0";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -342,10 +345,23 @@ function dinCalc(inp){
 
 // Binding scale ranges from maker catalogues. Always confirm against the window on the binding itself.
 const BINDINGS = [
- ["Marker","4.5",0.75,4.5],["Marker","7.0",2,7],["Marker","10.0 TP",3,10],["Marker","11.0 TP",3,11],["Marker","Squire 11",3,11],
- ["Marker","Griffon 13",4,13],["Marker","Jester 16",6,16],["Marker","Jester 18 Pro",8,18],["Marker","Duke PT 12",4,12],
- ["Marker","Duke PT 16",6,16],["Marker","Baron EPF 13",4,13],["Marker","Kingpin 10",5,10],["Marker","Kingpin 13",6,13],
- ["Marker","Xcell 12",4,12],["Marker","Xcell 16",6,16],
+ // Marker, 2010 to now: [brand, model, DIN min, DIN max, type]
+ ["Marker","4.5",0.75,4.5,"Junior"],["Marker","7.0",2,7,"Junior"],["Marker","10.0 TP",3,10,"Alpine"],["Marker","11.0 TP",3,11,"Alpine"],
+ ["Marker","12.0 TPX",4,12,"Alpine"],["Marker","Free Ten",3,10,"Freeride"],
+ ["Marker","Squire 10",3,10,"Freeride"],["Marker","Squire 11",3,11,"Freeride"],["Marker","Squire 12 TCX",4,12,"Freeride"],
+ ["Marker","Griffon 13",4,13,"Freeride"],["Marker","Griffon 13 ID",4,13,"Freeride"],["Marker","Griffon 13 MN",4,13,"Freeride"],["Marker","Griffon Schizo",4,13,"Freeride"],
+ ["Marker","Jester 16",6,16,"Freeride"],["Marker","Jester 16 ID",6,16,"Freeride"],["Marker","Jester Schizo",6,16,"Freeride"],
+ ["Marker","Jester Pro",8,18,"Freeride"],["Marker","Jester 18 Pro",8,18,"Freeride"],
+ ["Marker","Xcell 12",4,12,"Alpine"],["Marker","Xcell 16",6,16,"Alpine"],
+ ["Marker","Comp 12 GW",4,12,"Alpine"],["Marker","Comp 16 GW",6,16,"Alpine"],
+ ["Marker","XComp 12",4,12,"Race"],["Marker","XComp 16",6,16,"Race"],["Marker","Comp 12",4,12,"Race"],["Marker","Comp 16",6,16,"Race"],
+ ["Marker","Comp 30 nG",15,30,"Race"],["Marker","Comp 10 TCX",3,10,"Race (junior)"],
+ ["Marker","Duke 16",6,16,"Touring (frame)"],["Marker","Duke Pro 18",8,18,"Touring (frame)"],["Marker","Baron 13",4,13,"Touring (frame)"],["Marker","Baron EPF 13",4,13,"Touring (frame)"],
+ ["Marker","Tour F10",3,10,"Touring (frame)"],["Marker","Tour F12 EPF",4,12,"Touring (frame)"],
+ ["Marker","Kingpin 10",5,10,"Touring (pin toe)"],["Marker","Kingpin 13",6,13,"Touring (pin toe)"],["Marker","Kingpin M-Werks 12",5,12,"Touring (pin toe)"],
+ ["Marker","Alpinist 9",4,9,"Touring (pin)"],["Marker","Alpinist 12",6,12,"Touring (pin)"],
+ ["Marker","Duke PT 11",3,11,"Touring (hybrid)"],["Marker","Duke PT 12",4,12,"Touring (hybrid)"],["Marker","Duke PT 13",4,13,"Touring (hybrid)"],["Marker","Duke PT 16",6,16,"Touring (hybrid)"],
+ ["Marker","Griffon 13 TCX D",4,13,"Demo/rental"],["Marker","Squire 11 TCX D",3,11,"Demo/rental"],["Marker","FDT TPX 12",4,12,"Demo/rental"],["Marker","Kingpin 13 Demo",6,13,"Demo/rental"],
  ["Look","Team 4",0.75,4.5],["Look","Xpress 7",2,7],["Look","Xpress 10",3,10],["Look","Xpress 11",3,11],["Look","NX 10",3,10],
  ["Look","NX 11",3,11],["Look","NX 12",3.5,12],["Look","SPX 10",3,10],["Look","SPX 12",3.5,12],["Look","Pivot 12",4,12],
  ["Look","Pivot 14",5,14],["Look","Pivot 15",6,15],["Look","Pivot 18",8,18],
@@ -372,6 +388,74 @@ const BINDINGS = [
 // Factory edge angles. src "pub" = published by the maker or a retailer chart built from maker reps;
 // src "typ" = no published figure found, industry default shown. kind: ski | board.
 const SKIS = [
+ // ---- K2, Head, Völkl and Rossignol model families, 2010 to now. Angles follow each maker's published rule:
+ // K2: under ~100 mm 1.2°/2°, 106 mm+ and juniors 1.5°/1.5°. Head: recreational 0.8–1.2°/1.5–2°, FIS race 0.4°/2°, speed 0.6–0.8°/2°.
+ // Völkl: everything except FIS race and adult Pro 1.4°/2.4° (87.6°). Rossignol: consumer 1°/2°, Hero with R22 plate 0.5°/3°, rental 1°/1°.
+ // src "pub" = this family is named in the maker's or a retailer's published chart; "brand" = maker's rule for this type applied to a family it does not name.
+ ["K2","Mindbender 85–99 · all-mountain (2020–)",1.2,2,"pub"],["K2","Mindbender 106–116 · freeride (2020–)",1.5,1.5,"pub"],
+ ["K2","Mindbender W 85–99 · women's (2020–)",1.2,2,"brand"],["K2","Mindbender W 106–115 · women's freeride (2020–)",1.5,1.5,"brand"],
+ ["K2","Disruption · frontside carving (2020–)",1.2,2,"brand"],["K2","Disruption W · women's carving (2020–)",1.2,2,"brand"],
+ ["K2","Reckoner 92 · freestyle (2021–)",1.2,2,"pub"],["K2","Reckoner 102–122 · freestyle/freeride (2021–)",1.5,1.5,"pub"],
+ ["K2","Poacher · park/all-mountain twin (2019–)",1.2,2,"pub"],["K2","Sight · park twin (2016–)",1.2,2,"brand"],
+ ["K2","Marksman · freestyle 106 (2017–2021)",1.5,1.5,"brand"],["K2","Pon2oon · powder (2012–)",1.5,1.5,"pub"],
+ ["K2","Wayback 80–96 · touring (2016–)",1.2,2,"pub"],["K2","Wayback 98–110 · touring (2016–)",1.5,1.5,"brand"],
+ ["K2","Talkback · women's touring (2013–2022)",1.2,2,"brand"],
+ ["K2","Pinnacle 85–95 · all-mountain (2016–2019)",1.2,2,"brand"],["K2","Pinnacle 105–118 · freeride (2016–2019)",1.5,1.5,"brand"],
+ ["K2","Charger / Konic / iKonic · frontside (2016–2019)",1.2,2,"pub"],
+ ["K2","Alluvit / Luvit / Thrillseeker · women's all-mountain (2016–2019)",1.2,2,"brand"],
+ ["K2","Annex 98 / Hardside / Rictor 90 · all-mountain (2012–2016)",1.2,2,"brand"],["K2","Annex 108–118 / Sidestash / Shreditor 102–112 · freeride (2012–2016)",1.5,1.5,"brand"],
+ ["K2","AMP series: Rictor, Photon, Velocity, Bolt, Charger · frontside (2010–2015)",1.2,2,"brand"],["K2","Apache series · frontside (2010–2012)",1.2,2,"brand"],
+ ["K2","Coomba / Coomback / Backside · touring/freeride (2010–2015)",1.5,1.5,"brand"],["K2","Obsethed / Hellbent / Pettitor / Darkside · powder (2010–2015)",1.5,1.5,"brand"],
+ ["K2","Kung Fujas / Shreditor 92 / Silencer / Press / Domain · freestyle (2010–2015)",1.2,2,"brand"],
+ ["K2","Burnin' Luv / SuperBurnin / SuperGlide / Superfree · women's frontside (2010–2016)",1.2,2,"brand"],
+ ["K2","MissBehaved / MissDirected / SuperStitious / MissConduct · women's freeride (2010–2019)",1.2,2,"brand"],
+ ["K2","Indy / Juvy / Missy / Luv Bug · junior (2010–)",1.5,1.5,"pub"],["K2","Poacher Jr / Mindbender Jr / Reckoner Jr / Dreamweaver · junior (2018–)",1.5,1.5,"pub"],
+
+ ["Head","Supershape: i./e- Speed, Rally, Magnum, Titan, Original, V-Shape · carving (2010–)",1,2,"pub"],
+ ["Head","Kore · all-mountain/freeride (2018–)",1,2,"pub"],["Head","Kore W · women's (2020–)",1,2,"pub"],
+ ["Head","Monster · all-mountain (2010–2018)",1,2,"pub"],["Head","Rev / Venturi · all-mountain (2014–2018)",1,2,"pub"],
+ ["Head","Peak / Frame Wall / Caddy / Mojo / Cyclic / Collective · freestyle/freeride (2010–2017)",1,2,"pub"],
+ ["Head","Oblivion · park twin (2019–2023)",1,2,"pub"],["Head","Shape / e-Shape / Real Joy · entry carving (2014–)",1,2,"pub"],
+ ["Head","Joy series: Absolut, Total, Super, Great, Pure, Wild, Power, Easy Joy · women's (2010–2022)",1,2,"pub"],
+ ["Head","Worldcup Rebels consumer: i.Speed, i.Race, e-Speed, e-Race, e-SL, e-GS (2014–)",1,2,"pub"],
+ ["Head","Worldcup Rebels Pro: i.Speed Pro, i.Race Pro, e-Speed Pro, e-Race Pro · masters (2016–)",0.4,2,"pub"],
+ ["Head","Worldcup i.SL / i.GS / e-SL / e-GS RD FIS · race (2010–)",0.4,2,"pub"],
+ ["Head","Worldcup SG / DH / e-SG / e-DH FIS · speed race",0.7,2,"pub"],
+ ["Head","Worldcup Rebels Team / e-Team · junior race",1,2,"pub"],
+ ["Head","Monster Jr / Kore Jr / Oblivion Team / Joy Jr / Supershape Team / Peak Jr · junior (2010–)",1,2,"pub"],
+ ["Head","Rental models",1,2,"pub"],
+
+ ["Völkl","Mantra / M5 Mantra / M6 Mantra / M7 Mantra / Mantra 102 · all-mountain (2010–)",1.4,2.4,"pub"],
+ ["Völkl","Kendo / Kendo 88 / Kendo 92 · all-mountain (2010–2023)",1.4,2.4,"pub"],["Völkl","Katana / Katana 108 · freeride (2010–2015, 2022–)",1.4,2.4,"pub"],
+ ["Völkl","Gotama / Shiro / Kuro / One / Two / Bash / Wall · freeride/freestyle (2010–2017)",1.4,2.4,"pub"],
+ ["Völkl","Revolt · freestyle (2018–)",1.4,2.4,"pub"],["Völkl","Blaze · all-mountain (2022–)",1.4,2.4,"pub"],
+ ["Völkl","Deacon · frontside (2018–2023)",1.4,2.4,"pub"],["Völkl","Peregrine · frontside (2024–)",1.4,2.4,"pub"],
+ ["Völkl","Code / RTM / Platinum / Tiger Shark / Unlimited · frontside (2010–2021)",1.4,2.4,"pub"],
+ ["Völkl","Racetiger consumer: SC, RC, SpeedWall, GS, SL, SW · carving (2010–)",1.4,2.4,"pub"],
+ ["Völkl","Racetiger SL Pro · adult Pro",0.7,2.4,"pub"],["Völkl","Racetiger GS Pro · adult Pro",0.8,2.4,"pub"],
+ ["Völkl","Racetiger SL WC FIS / SL R WC FIS · race",0.7,2.4,"pub"],
+ ["Völkl","Racetiger GS WC FIS / GS R WC FIS · race (to 2023)",0.8,2.4,"pub"],["Völkl","Racetiger GS WC FIS / GS R WC FIS · race (2024–)",1.1,2.4,"pub"],
+ ["Völkl","Racetiger SG / DH / SX WC FIS · speed race",0.7,2.4,"typ","ski","Völkl ships its Super G, downhill and ski-cross race skis without a factory tune, so there is no factory figure: set them to the racer’s or coach’s spec."],
+ ["Völkl","BMT / VTA / Rise / Rise Beyond / Rise Up / Rise Above · touring (2013–)",1.4,2.4,"pub"],
+ ["Völkl","Secret · women's all-mountain (2018–2023)",1.4,2.4,"pub"],["Völkl","Kenja · women's all-mountain (2016–2023)",1.4,2.4,"pub"],
+ ["Völkl","Yumi · women's all-mountain (2017–2023)",1.4,2.4,"pub"],["Völkl","Aura / Kiku / Essenza · women's (2010–2019)",1.4,2.4,"pub"],
+ ["Völkl","Flair / Shine · women's frontside (2016–)",1.4,2.4,"pub"],["Völkl","Blaze W / Mantra W / M7 Mantra W / Rise W · women's (2022–)",1.4,2.4,"pub"],
+ ["Völkl","Racetiger Jr / Jr Pro, Revolt Jr, Kendo Jr, Secret Jr, Blaze Jr, Peregrine Jr, Shine Jr, Chica · junior (2010–)",1.4,2.4,"pub"],
+
+ ["Rossignol","Experience · all-mountain (2010–2023)",1,2,"pub"],["Rossignol","Experience W · women's (2020–2023)",1,2,"pub"],
+ ["Rossignol","Sender / Sender Ti · freeride (2021–)",1,2,"pub"],["Rossignol","Black Ops: Sender, Gamer, Holyshred, Smasher, Dreamer, Rallybird · freestyle/freeride (2019–)",1,2,"pub"],
+ ["Rossignol","7 series: Soul 7, Super 7, Sky 7, Squad 7, Smash 7, Sin 7, Seek 7 · freeride (2012–2020)",1,2,"pub"],
+ ["Rossignol","7 series women's: Savory 7, Saffron 7, Spicy 7, Sassy 7 (2014–2020)",1,2,"pub"],
+ ["Rossignol","S3 / S6 / S7 / Sickle / Scratch / Sprayer / Trixie / Alias · freestyle/freeride (2010–2016)",1,2,"pub"],
+ ["Rossignol","Pursuit / Avenger / Zenith / Radical 8 · frontside (2010–2018)",1,2,"pub"],
+ ["Rossignol","Forza · frontside (2020–2023)",1,2,"pub"],["Rossignol","Arcade · frontside (2023–)",1,2,"pub"],
+ ["Rossignol","Escaper / Escaper W · touring (2021–)",1,2,"pub"],
+ ["Rossignol","Temptation / Famous / Unique / Attraxion / Nova · women's (2010–)",1,2,"pub"],
+ ["Rossignol","Hero Elite / Hero Carve / Hero Black · consumer carving (Konect, no R22 plate)",1,2,"brand"],
+ ["Rossignol","Hero Master · masters race (R22 plate)",0.5,3,"pub"],["Rossignol","Hero Athlete FIS SL / GS / SG / DH · race (R22 plate)",0.5,3,"pub"],
+ ["Rossignol","Radical 9 SL / 9 GS WC FIS · race (2010–2013)",0.5,3,"brand"],
+ ["Rossignol","Hero Jr / Hero Athlete Jr multi-event · junior race",1,2,"brand"],
+ ["Rossignol","Experience Pro / Soul 7 Jr / Black Ops Jr / Sender Jr / Sprayer Jr / Fun Girl / Abyss · junior (2010–)",1,2,"pub"],
  ["Armada","All models",1.3,2.5,"pub"],
  ["Atomic","Maverick 86–105 / Maven",1,3,"pub"],["Atomic","Maverick 115 CTi",1.3,3,"pub"],
  ["Atomic","Bent 100 / 110 / Bent Chetler 120",1,3,"pub"],["Atomic","Bent 85 / 90",1.3,3,"pub"],
@@ -386,15 +470,11 @@ const SKIS = [
  ["Blizzard","Rustler 11 / Sheeva 11 / Cochise / Bodacious / Spur",1.3,2.8,"pub"],
  ["DPS","All models",0.7,2,"pub"],["Dynastar","All consumer skis",1,2,"pub"],
  ["Elan","All recreational models",1.3,2,"pub"],["Faction","All models",1,2,"pub"],
- ["Head","Recreational / Supershape / iSpeed / iRace (range 0.8–1.2 base, 1.5–2 side)",1,2,"pub"],
- ["Head","iSL RD / iGS RD FIS and Pro race (side 1.5–2)",0.4,2,"pub"],["Head","Speed skis (base 0.6–0.8)",0.7,2,"pub"],
- ["K2","Mindbender 85–99 / Reckoner 92 / Charger / Poacher / Wayback 80–96",1.2,2,"pub"],
- ["K2","Mindbender 106+ / Reckoner 102–110 / Pon2oon / juniors",1.5,1.5,"pub"],
+
  ["Kästle","All consumer models",1,2,"pub"],["Lib Tech","All ski models",1,1.5,"pub"],["ON3P","All models",1,1,"pub"],
  ["RMU","All models",2,1,"pub"],
- ["Rossignol","Consumer models",1,2,"pub"],["Rossignol","Hero adult race (R22 plate)",0.5,3,"pub"],["Rossignol","Rental models",1,1,"pub"],
+ ["Rossignol","Rental models",1,1,"pub"],
  ["Salomon","QST / MTN / NFX (range 1.3–1.5 base, 1.5–2 side)",1.3,2,"pub"],
- ["Völkl","All except FIS race and adult Pro (87.6° side)",1.4,2.4,"pub"],
  ["Fischer","Consumer models",1,2,"typ"],["Nordica","Consumer models",1,2,"typ"],["Line","All models",1,2,"typ"],
  ["Moment","All models",1,2,"typ"],["Stöckli","Consumer models",1,2,"typ"],
  ["Line","Outline / Sir Francis Bacon (3D Convex tips and tails)",1,2,"typ"],
@@ -418,8 +498,12 @@ const SKIS = [
  ["Rome","Snowboards (all models)",1,1,"typ","board"],
  ["Rossignol","Snowboards (all models)",1,1,"typ","board"],
  ["Salomon","Snowboards (all models)",1,1,"typ","board"],
- ["YES.","Snowboards (all models)",0,0,"pub","board","Ships at 0° base and 90° side."]
+ ["YES.","Snowboards (all models)",0,0,"pub","board","Ships at 0° base and 90° side."],
+ // Older brand-level entries: kept so customers saved with them still match; hidden from the pickers.
+ ["Head","Recreational / Supershape / iSpeed / iRace (range 0.8–1.2 base, 1.5–2 side)",1,2,"pub"], ["Head","iSL RD / iGS RD FIS and Pro race (side 1.5–2)",0.4,2,"pub"],["Head","Speed skis (base 0.6–0.8)",0.7,2,"pub"], ["K2","Mindbender 85–99 / Reckoner 92 / Charger / Poacher / Wayback 80–96",1.2,2,"pub"], ["K2","Mindbender 106+ / Reckoner 102–110 / Pon2oon / juniors",1.5,1.5,"pub"], ["Rossignol","Consumer models",1,2,"pub"],["Rossignol","Hero adult race (R22 plate)",0.5,3,"pub"], ["Völkl","All except FIS race and adult Pro (87.6° side)",1.4,2.4,"pub"],
 ];
+SKIS.slice(-8).forEach(r=>{ r.hidden = true; });        // the 8 older brand-level rows above
+
 
 const STYLES = [["freeride","Freeride"],["slalom","Slalom"],["superg","Super G"],["groomed","Resort (groomed)"],["glades","Resort (glades)"],["park","Park"]];
 // Recommended tune per riding style: [base°, side°, guidance].
@@ -474,6 +558,7 @@ function edgeAdvice(ski, style){
   if(rec[0] < ski[2]-0.05) notes.push("Recommended base bevel is lower than factory. Base bevel can only be reduced with a stone grind to reset the base, so price that in or stay at the factory base.");
   if(rec[0] > ski[2]+0.05) notes.push(ski[2]===0 ? "This board ships with no base bevel. Adding one removes edge material and cannot be undone without a grind, so confirm with the customer first; staying at factory is the no-cost option." : "Recommended base bevel is higher than factory. This removes edge material and cannot be undone without a grind; confirm with the customer first.");
   if(rec[1] < ski[3]-0.05) notes.push("Factory side angle is already sharper than this style needs. Keeping the factory side angle saves edge life; going blunter wastes steel.");
+  if(ski[4]==="brand") notes.push("Factory figure comes from the maker’s published rule for this type of ski; this family is not named in their chart. Measure with a bevel gauge before cutting.");
   if(ski[4]==="typ") notes.push("No published factory figure for this model, so the industry default is shown. Measure with a bevel gauge before cutting.");
   return {kind, factoryBase:ski[2], factorySide:ski[3], recBase:rec[0], recSide:rec[1], tip:rec[2], notes, tech:ski[6]||""};
 }
@@ -742,7 +827,7 @@ const state = {tab:["customers","din","edges","wax","weather","data"].includes(u
   activeId:hasCust(ui.activeId)?ui.activeId:null, openId:hasCust(ui.openId)?ui.openId:null,
   ticket:ui.ticket||{}, ran:ui.ran||{}, form:(ui.form && (ui.form.type==="cust" && !ui.form.cid || hasCust(ui.form.cid)))?ui.form:null,
   scroll:{}, wx:db.lastWx||null, place:null};
-const FIELDS = ["dW","dWu","dHf","dHi","dAge","dBsl","dType","dBind","dMin","dMax","eModel","eStyle","wLo","wHi","wTerr","wDisc","wDirty","xQ","xFrom","xTo","xDay","xNight","xUrl","xText"];
+const FIELDS = ["dW","dWu","dHf","dHi","dAge","dBsl","dType","dBind","dMin","dMax","eBrand","eModelPick","eModel","eStyle","wLo","wHi","wTerr","wDisc","wDirty","xQ","xFrom","xTo","xDay","xNight","xUrl","xText"];
 function formValues(){
   const o = {}; document.querySelectorAll("#v-customers input[id],#v-customers select[id],#v-customers textarea[id]").forEach(el=>{ if(el.id!=="cQ") o[el.id] = el.type==="checkbox"?el.checked:el.value; });
   return o;
@@ -973,7 +1058,9 @@ function gearRowHtml(i, g){
   return `<div class="card" style="padding:.7rem;margin:.5rem 0" data-grow="${i}">
     <div class="row" style="justify-content:space-between"><b>Ski or board ${i+1}</b><button type="button" class="link" data-rmgear="${i}">Remove</button></div>
     <label><span>Type</span><select id="fKind${i}" data-kind="${i}"><option value="ski" ${b?"":"selected"}>Skis</option><option value="board" ${b?"selected":""}>Snowboard</option></select></label>
-    <label style="margin-top:.4rem"><span>Model (type to search)</span><input id="fGear${i}" data-gearpick="${i}" autocomplete="off" spellcheck="false" value="${esc(g.gear||"")}"><div class="combo" id="fGear${i}List" hidden></div></label>
+    <label style="margin-top:.4rem"><span>Brand</span><input id="fBrand${i}" autocomplete="off" spellcheck="false" placeholder="e.g. K2" value="${esc(splitGear(g.gear)[0])}"><div class="combo" id="fBrand${i}List" hidden></div></label>
+    <label style="margin-top:.4rem"><span>Model (type to search)</span><input id="fModel${i}" autocomplete="off" spellcheck="false" placeholder="e.g. Mindbender" value="${esc(splitGear(g.gear)[1])}"><div class="combo" id="fModel${i}List" hidden></div></label>
+    <input type="hidden" id="fGear${i}" data-gearpick="${i}" value="${esc(g.gear||"")}">
     <div id="fSki${i}" ${b?"hidden":""}>
       <label style="margin-top:.4rem"><span>Binding (type to search)</span><input id="fBind${i}" autocomplete="off" spellcheck="false" value="${esc(b?"":(g.binding||""))}"><div class="combo" id="fBind${i}List" hidden></div></label>
     </div>
@@ -1037,13 +1124,13 @@ function customerForm(c, rows){
       frontPos:b&&$("fMount"+i).value==="channel"?num($("fFPos"+i).value):null, rearPos:b&&$("fMount"+i).value==="channel"?num($("fRPos"+i).value):null}; });
   const drawRows = L=>{
     $("fGearRows").innerHTML = L.map((g,i)=>gearRowHtml(i,g)).join("");
-    L.forEach((g,i)=>{ combo("fGear"+i, SKIS.map(x=>x[0]+" — "+x[1]), "Not in the list. Keep what you typed.");
+    L.forEach((g,i)=>{ gearPicker("fBrand"+i, "fModel"+i, "fGear"+i);
       combo("fBind"+i, BINDINGS.map(x=>x[0]+" "+x[1]), "Not in the list. Keep what you typed."); });
   };
   let start = gearList(c).map(g=>({...g, kind:gearKind(g)})); if(!start.length) start = [{gear:"",binding:"",style:""}];
   while(rows && start.length<rows) start.push({gear:"",binding:"",style:""});
   drawRows(start);
-  $("fAddGear").onclick = ()=>{ const L = readRows(); L.push({gear:"",binding:"",style:""}); drawRows(L); preview(); const k = L.length-1; $("fGear"+k).focus(); };
+  $("fAddGear").onclick = ()=>{ const L = readRows(); L.push({gear:"",binding:"",style:""}); drawRows(L); preview(); const k = L.length-1; $("fBrand"+k).focus(); };
   $("fGearRows").addEventListener("change", e=>{
     // picking a snowboard model switches the row to Snowboard on its own
     if(e.target.dataset.gearpick!=null){ const i = e.target.dataset.gearpick;
@@ -1205,10 +1292,10 @@ document.querySelector("main").addEventListener("click", e=>{
 // Searchable picker drawn in the page itself (the built-in browser list misbehaves inside Android app views).
 const fold = t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[—–\/().,+-]/g," ");
 function combo(inputId, labels, emptyMsg){
-  const inp = $(inputId), box = $(inputId+"List"), keys = labels.map(fold);
+  const inp = $(inputId), box = $(inputId+"List"), list = ()=> typeof labels==="function" ? labels() : labels;
   const hide = ()=>{ box.hidden = true; };
   const pick = v=>{ inp.value = v; hide(); inp.dispatchEvent(new Event("change",{bubbles:true})); };
-  const matches = ()=>{ const q = fold(inp.value).split(/\s+/).filter(Boolean); return labels.filter((l,i)=>q.every(t=>keys[i].includes(t))); };
+  const matches = ()=>{ const q = fold(inp.value).split(/\s+/).filter(Boolean); return list().filter(l=>{ const k = fold(l); return q.every(t=>k.includes(t)); }); };
   const show = ()=>{
     const m = matches();
     box.innerHTML = m.length ? m.map(l=>`<button type="button" data-v="${esc(l)}">${esc(l)}</button>`).join("") : `<p>${esc(emptyMsg)}</p>`;
@@ -1220,10 +1307,32 @@ function combo(inputId, labels, emptyMsg){
   box.addEventListener("pointerdown", e=>e.preventDefault());          // keep the keyboard and focus while tapping a row
   box.addEventListener("click", e=>{ e.preventDefault(); const b = e.target.closest("button[data-v]"); if(b) pick(b.dataset.v); });
 }
+// Brand and model are picked separately; the saved value stays "Brand — Model" so older records still match.
+const skiBrands = ()=>{ const out = []; SKIS.forEach(s=>{ if(!s.hidden && !out.includes(s[0])) out.push(s[0]); });
+  const last = b=> /^(Other ski|Snowboard)$/.test(b) ? 1 : 0; return out.sort((a,b)=>last(a)-last(b) || a.localeCompare(b)); };
+function splitGear(v){
+  v = (v||"").trim(); if(!v) return ["",""];
+  const k = v.indexOf(" — "); if(k>0) return [v.slice(0,k), v.slice(k+3)];
+  const b = skiBrands().find(x=>v.toLowerCase().startsWith(x.toLowerCase()+" ")); return b ? [b, v.slice(b.length+1)] : ["", v];
+}
+const joinGear = (b,m)=> b && m ? b+" — "+m : (m||b||"");
+function gearPicker(brandId, modelId, hiddenId){
+  combo(brandId, skiBrands, "Not in the list. Keep what you typed.");
+  combo(modelId, ()=>{ const b = $(brandId).value.trim().toLowerCase(), all = SKIS.filter(s=>!s.hidden), mine = all.filter(s=>s[0].toLowerCase()===b);
+    return mine.length ? mine.map(s=>s[1]) : all.map(s=>s[0]+" — "+s[1]); }, "Not in the list. Keep what you typed; default factory figures will be used.");
+  const sync = ()=>{ $(hiddenId).value = joinGear($(brandId).value.trim(), $(modelId).value.trim()); $(hiddenId).dispatchEvent(new Event("change",{bubbles:true})); };
+  $(brandId).addEventListener("change", e=>{ e.stopPropagation(); const b = $(brandId).value.trim().toLowerCase(), m = $(modelId).value.trim();
+    if(m && SKIS.some(s=>s[0].toLowerCase()===b) && !SKIS.some(s=>s[0].toLowerCase()===b && s[1]===m)) $(modelId).value = "";
+    sync(); });
+  $(modelId).addEventListener("change", e=>{ e.stopPropagation(); const v = $(modelId).value.trim();
+    if(v.includes(" — ")){ const [b,m] = splitGear(v); $(brandId).value = b; $(modelId).value = m; } sync(); });
+}
+function setGear(brandId, modelId, hiddenId, v){ const [b,m] = splitGear(v); $(brandId).value = b; $(modelId).value = m; $(hiddenId).value = v||""; }
 combo("dBind", BINDINGS.map(b=>b[0]+" "+b[1]), "Not in the list. Keep what you typed and enter the scale min and max from the binding.");
 $("dBind").addEventListener("change", ()=>{
   const b = BINDINGS.find(x=>(x[0]+" "+x[1]).toLowerCase()===$("dBind").value.trim().toLowerCase());
   if(b){ $("dMin").value=b[2]; $("dMax").value=b[3]; }
+  $("dBindType").textContent = b ? (b[4] ? b[4]+" binding, " : "")+"DIN "+b[2]+"–"+b[3]+". Confirm against the scale window on the binding." : "";
 });
 function fillDinFields(c){
   const s = c.skier||{}, lb = skLb(s), inch = skIn(s); $("dWu").value="lb";
@@ -1241,7 +1350,7 @@ function benchFill(c){
     done.board = true;
   }
   else if(skLb(s) && s.bsl && s.type!=null && s.type!==""){ fillDinFields(c); $("dGo").click(); if(state.ticket.din){ state.ticket.din.src = "profile"; done.push("DIN"); } }
-  if(c.gear && c.style){ $("eModel").value = c.gear; $("eStyle").value = c.style; $("eGo").click(); if(state.ticket.edge){ state.ticket.edge.src = "profile"; done.push("edge angles"); } }
+  if(c.gear && c.style){ setGear("eBrand","eModelPick","eModel",c.gear); $("eStyle").value = c.style; $("eGo").click(); if(state.ticket.edge){ state.ticket.edge.src = "profile"; done.push("edge angles"); } }
   if(c.style) $("wDisc").value = c.style;
   return done;
 }
@@ -1283,7 +1392,7 @@ $("dGo").onclick = ()=>{
 };
 
 /* ===================== EDGES ===================== */
-combo("eModel", SKIS.map(s=>s[0]+" — "+s[1]), "Not in the list. Keep what you typed; default factory figures will be shown.");
+gearPicker("eBrand","eModelPick","eModel");
 $("eStyle").innerHTML = STYLES.map(s=>`<option value="${s[0]}" ${s[0]==="groomed"?"selected":""}>${s[1]}</option>`).join("");
 $("wDisc").innerHTML = $("eStyle").innerHTML;
 function edgeSvg(base, side){
@@ -1304,7 +1413,7 @@ function edgeSvg(base, side){
 $("eLoad").onclick = ()=>{
   const c = active(); if(!c) return toast("No customer on the bench. Pick one in Customers.");
   if(!c.gear && !c.style) return toast(c.name+" has no gear or riding style saved. Add them with Edit details.");
-  if(c.gear) $("eModel").value = c.gear; if(c.style) $("eStyle").value = c.style; toast("Filled from "+c.name);
+  if(c.gear) setGear("eBrand","eModelPick","eModel",c.gear); if(c.style) $("eStyle").value = c.style; toast("Filled from "+c.name);
 };
 $("wLoad").onclick = ()=>{
   const c = active(); if(!c) return toast("No customer on the bench. Pick one in Customers.");
