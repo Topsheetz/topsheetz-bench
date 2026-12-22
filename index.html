@@ -73,6 +73,11 @@ main{padding:1rem .9rem 2rem}
 section[hidden]{display:none}
 .card{background:var(--surface);border:1px solid rgba(91,102,95,.18);border-radius:var(--radius);padding:1rem;margin-bottom:1rem;box-shadow:0 1px 3px var(--drop)}
 .card h2,.card h3{color:var(--ink)}
+#keepDlg{border:0;border-radius:var(--radius);background:var(--surface);color:var(--ink);padding:1.1rem;width:min(92vw,440px);max-height:85vh;overflow:auto}
+#keepDlg::backdrop{background:rgba(0,0,0,.5)}
+.keeprow{display:flex;gap:.6rem;align-items:flex-start;padding:.45rem 0;min-height:44px}
+.keeprow input{width:22px;height:22px;min-height:0;flex:none;margin:0}
+.keepbtns{display:grid;gap:.6rem;margin-top:.8rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem}
 label{display:block;font-size:.85rem;color:var(--muted)}
 label>span{display:block;margin-bottom:.2rem}
@@ -277,12 +282,13 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
   <button data-tab="weather"><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1A4.5 4.5 0 0 1 17 18z"/><path d="M9 21v.01M13 21v.01M17 21v.01"/></svg>Weather</button>
 </nav>
 <div id="toast" role="status"></div>
+<dialog id="keepDlg"></dialog>
 
 <script>
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.18.2";
+const APP_VERSION = "1.19.0";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -1179,7 +1185,8 @@ function customerForm(c, rows){
     selectGear(rec, Math.min(rec.gearSel||0, Math.max(rec.gearList.length-1,0)));
     if(n) db.customers.push(rec);
     save(); state.openId = rec.id; state.form = null; chip(); renderCustomers();
-    if(rec.id===state.activeId) benchToast(rec, benchFill(rec)); else toast(n?"Customer saved":"Changes saved");
+    if(rec.id===state.activeId){ const refill = ()=>{ const r = active()||rec; renderCustomers(); benchToast(r, benchFill(r)); }; leaveBench(refill, ()=>toast("Changes saved. The bench forms were left as they are.")); }
+    else toast(n?"Customer saved":"Changes saved");
   };
 }
 const SKI_ROWS = [["base","Base edge","°"],["side","Side edge","°"],["dinToe","DIN toe",""],["dinHeel","DIN heel",""],["wax","Wax",""],["iron","Iron","°C"]];
@@ -1255,8 +1262,10 @@ function refreshServiceRecs(){
 $("v-customers").addEventListener("change", e=>{
   if(e.target.id!=="cGear") return;
   const c = db.customers.find(x=>x.id===state.openId); if(!c) return;
-  selectGear(c, e.target.value); c.updatedAt = Date.now(); save(); renderCustomers();
-  if(c.id===state.activeId) benchToast(c, benchFill(c)); else toast("Gear changed to "+gearLabel(gearList(c)[c.gearSel]));
+  const to = e.target.value, swap = ()=>{ const r = db.customers.find(x=>x.id===c.id)||c;
+    selectGear(r, to); r.updatedAt = Date.now(); save(); renderCustomers();
+    if(r.id===state.activeId) benchToast(r, benchFill(r)); else toast("Gear changed to "+gearLabel(gearList(r)[r.gearSel])); };
+  if(c.id===state.activeId) leaveBench(swap, renderCustomers); else swap();
 });
 $("v-customers").addEventListener("click", e=>{
   const b = e.target.closest("[data-act],[data-open],[data-svc]"); if(!b) return;
@@ -1271,8 +1280,11 @@ $("v-customers").addEventListener("click", e=>{
     case "edit": return customerForm(c);
     case "svc": return serviceForm(c,null);
     case "bench": {
-      state.activeId = state.activeId===c.id?null:c.id; state.ticket = {}; chip(); renderCustomers();
-      if(state.activeId) benchToast(c, benchFill(c)); else { clearBench(); toast(c.name+" is off the bench. DIN, Edges and wax discipline cleared."); } return;
+      return leaveBench(()=>{
+        const now = db.customers.find(x=>x.id===c.id)||c;
+        state.activeId = state.activeId===c.id?null:c.id; state.ticket = {}; chip(); renderCustomers();
+        if(state.activeId) benchToast(now, benchFill(now)); else { clearBench(); toast(c.name+" is off the bench. DIN, Edges and wax discipline cleared."); }
+      });
     }
     case "del": if(confirm("Delete "+c.name+" and all their service history"+(Sync.on()?" from every synced device":" from this device")+"?")){ tomb("customers", c.id); db.customers = db.customers.filter(x=>x.id!==c.id); if(state.activeId===c.id){ state.activeId=null; clearBench(); } state.openId=null; save(); chip(); toast("Customer deleted"); renderCustomers(); } return;
   }
@@ -1342,13 +1354,59 @@ function fillDinFields(c){
   $("dBind").value = c.binding||""; $("dMin").value = ""; $("dMax").value = ""; $("dBindType").textContent = "";
   if(c.binding) $("dBind").dispatchEvent(new Event("change"));
 }
+// Values typed into the DIN, Edges and Wax tabs that fill a blank in the customer's file. What is already on file is never offered.
+// A dropdown the user never touched is offered unticked, since it may only be showing its default.
+$("dType").addEventListener("change", ()=>{ state.ran.tType = true; });
+["eStyle","wDisc"].forEach(id=>$(id).addEventListener("change", ()=>{ state.ran.tStyle = id; }));
+function benchExtras(c){
+  const k = c.skier||{}, g = gearList(c)[c.gearSel||0]||{}, out = [], add = (key,label,value,text,on=true)=>out.push({key,label,value,text,on});
+  const w = num($("dW").value), h = (num($("dHf").value)||0)*12 + (num($("dHi").value)||0), age = num($("dAge").value), bsl = num($("dBsl").value);
+  const optText = id=> $(id).selectedOptions[0] ? $(id).selectedOptions[0].textContent.trim() : "";
+  if(!skLb(k) && w){ const lb = $("dWu").value==="lb" ? w : Math.round(w*2.20462); add("weightLb","Weight",lb,lb+" lb"); }
+  if(!skIn(k) && h) add("heightIn","Height",h,Math.floor(h/12)+" ft "+Math.round((h%12)*10)/10+" in");
+  if(!k.age && age) add("age","Age",age,String(age));
+  if(!k.bsl && bsl) add("bsl","Boot sole length",bsl,bsl+" mm");
+  if(blank(k.type) && (state.ran.tType || state.ran.din)) add("type","How they ski",+$("dType").value,optText("dType"),!!state.ran.tType);
+  const gear = $("eModelPick").value.trim() ? $("eModel").value.trim() : "", bind = $("dBind").value.trim();
+  const board = gearKind(g.gear||g.kind==="board" ? g : {gear})==="board";
+  if(!g.gear && gear && !(g.kind==="board" && !isBoardName(gear))) add("gear","Ski or board",gear,gear);
+  if(!g.binding && bind && !board) add("binding","Binding",bind,bind);
+  if(!g.style && (state.ran.tStyle || state.ran.edges)){ const id = state.ran.tStyle==="wDisc" ? "wDisc" : "eStyle"; add("style","Riding style",$(id).value,optText(id),!!state.ran.tStyle); }
+  return out;
+}
+function saveExtras(id, items){
+  const c = db.customers.find(x=>x.id===id); if(!c || !items.length) return;
+  const L = gearList(c).map(g=>({...g})), i = Math.min(c.gearSel||0, Math.max(L.length-1,0)), k = {...(c.skier||{})}; let gearHit = false;
+  items.forEach(x=>{
+    if(["gear","binding","style"].includes(x.key)){ gearHit = true; L[i] = L[i]||{gear:"",binding:"",style:""}; L[i][x.key] = x.value; if(x.key==="gear") L[i].kind = isBoardName(x.value)?"board":"ski"; }
+    else k[x.key] = x.value;
+  });
+  c.skier = k; if(gearHit){ c.gearList = L; selectGear(c, i); }
+  c.updatedAt = Date.now(); save();
+}
+// Runs next(), first offering to save anything typed on the bench that is missing from the customer's file.
+function leaveBench(next, cancel){
+  const c = active(), items = c ? benchExtras(c) : [];
+  if(!items.length) return next();
+  const d = $("keepDlg"); let done = false;
+  d.innerHTML = `<h2 style="margin-top:0">Save to ${esc(c.name)}’s file?</h2><p>You entered these on the bench and they are missing from the file. They will be cleared from the forms.</p>
+    ${items.map((x,i)=>`<label class="keeprow"><input type="checkbox" data-keep="${i}" ${x.on?"checked":""}><span><b>${esc(x.label)}:</b> ${esc(x.text)}${x.on?"":' <span class="note">(not changed from the default; tick if correct)</span>'}</span></label>`).join("")}
+    <div class="keepbtns"><button class="primary" data-k="save">Save and continue</button><button data-k="skip">Don’t save</button><button class="link" data-k="stay">Cancel</button></div>`;
+  const end = how=>{ if(done) return; done = true;
+    const picked = how==="save" ? items.filter((x,i)=>d.querySelector(`[data-keep="${i}"]`).checked) : [];
+    d.close(); if(how==="stay") return cancel && cancel();
+    saveExtras(c.id, picked); next(); };
+  d.onclick = e=>{ const b = e.target.closest("[data-k]"); if(b) end(b.dataset.k); };
+  d.oncancel = e=>{ e.preventDefault(); end("stay"); };
+  d.showModal();
+}
 // Empties the DIN and Edges tabs and the wax discipline, so nothing from the last customer is left behind.
 // Wax temperatures are snow conditions, not customer data, so they stay.
 function clearBench(){
   ["dW","dHf","dHi","dAge","dBsl","dBind","dMin","dMax","eBrand","eModelPick","eModel"].forEach(id=>{ $(id).value = ""; });
   ["dType","eStyle","wDisc"].forEach(id=>{ const el = $(id), i = [...el.options].findIndex(o=>o.defaultSelected); el.selectedIndex = i<0 ? 0 : i; });
   $("dBindType").textContent = ""; $("dOut").innerHTML = ""; $("eOut").innerHTML = ""; $("wOut").innerHTML = "";
-  state.ran.din = state.ran.edges = state.ran.wax = false;
+  state.ran.din = state.ran.edges = state.ran.wax = state.ran.tType = state.ran.tStyle = false;
   delete state.ticket.din; delete state.ticket.edge;
   saveUI();
 }
@@ -1375,7 +1433,7 @@ function benchToast(c, done){
 }
 $("dLoad").onclick = ()=>{
   const c = active(); if(!c) return toast("No customer on the bench. Pick one in Customers.");
-  $("dOut").innerHTML = ""; state.ran.din = false; delete state.ticket.din; fillDinFields(c); toast("Filled from "+c.name);
+  $("dOut").innerHTML = ""; state.ran.din = state.ran.tType = false; delete state.ticket.din; fillDinFields(c); toast("Filled from "+c.name);
 };
 $("dGo").onclick = ()=>{
   const w = num($("dW").value), h = (num($("dHf").value)||0)*12 + (num($("dHi").value)||0), isLb = $("dWu").value==="lb";
@@ -1426,7 +1484,7 @@ function edgeSvg(base, side){
 }
 $("eLoad").onclick = ()=>{
   const c = active(); if(!c) return toast("No customer on the bench. Pick one in Customers.");
-  $("eOut").innerHTML = ""; state.ran.edges = false; delete state.ticket.edge;
+  $("eOut").innerHTML = ""; state.ran.edges = state.ran.tStyle = false; delete state.ticket.edge;
   setGear("eBrand","eModelPick","eModel",c.gear||""); $("eStyle").value = c.style||"groomed";
   toast(c.gear||c.style ? "Filled from "+c.name : c.name+" has no gear or riding style saved. Add them with Edit details.");
 };
