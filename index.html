@@ -32,7 +32,7 @@
   --p-top:#D49C79; --p-bot:#C08561; --p-edge:#8E5C3D; --p-ink:#2B2723; --p-shadow:0 1px 0 rgba(255,255,255,.25);
   --x-top:#F8F0E2; --x-bot:#F1DDD3; --x-edge:#C2897F;
   --drop:rgba(57,54,49,.16);
-  --warn:#7A3E12; --warnbg:#F3DCC4; --diff:var(--rust-deep); --ok:#2F5D45; --danger:#A32B2B;
+  --warn:#7A3E12; --warnbg:#F3DCC4; --diff:var(--rust-deep); --danger:#A32B2B;
   --radius:10px;
   --head:"Roboto Condensed","Arial Narrow","Helvetica Neue Condensed",sans-serif-condensed,system-ui,sans-serif;
   --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -73,6 +73,7 @@ main{padding:1rem .9rem 2rem}
 section[hidden]{display:none}
 .card{background:var(--surface);border:1px solid rgba(91,102,95,.18);border-radius:var(--radius);padding:1rem;margin-bottom:1rem;box-shadow:0 1px 3px var(--drop)}
 .card h2,.card h3{color:var(--ink)}
+#saveWarn{flex:none;margin:.5rem .9rem 0}#saveWarn[hidden]{display:none}
 #keepDlg{border:0;border-radius:var(--radius);background:var(--surface);color:var(--ink);padding:1.1rem;width:min(92vw,440px);max-height:85vh;overflow:auto}
 #keepDlg::backdrop{background:rgba(0,0,0,.5)}
 .keeprow{display:flex;gap:.6rem;align-items:flex-start;padding:.45rem 0;min-height:44px}
@@ -205,6 +206,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
   <button class="syncbtn" id="syncBtn" hidden aria-label="Google sync"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9"/><path d="M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2"/></svg></button>
 </header>
 
+<div id="saveWarn" class="warn" role="alert" hidden><b>Not saved on this device.</b> Its storage is full or blocked, so changes will be lost when the app closes. Free up space, then save again.</div>
 <main>
 <!-- CUSTOMERS -->
 <section id="v-customers"></section>
@@ -315,7 +317,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.21.0";
+const APP_VERSION = "1.22.0";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -417,6 +419,11 @@ const BINDINGS = [
  ["Rossignol","Xpress 10",3,10],["Rossignol","Xpress 11",3,11],["Rossignol","NX 12",3.5,12],["Rossignol","SPX 12",3.5,12],
  ["Fritschi","Tecton 13",5,13]
 ];
+// Types for the other brands, from how each line is sold. Junior = scale tops out at 7.5 or lower.
+BINDINGS.forEach(b=>{
+  if(!b[4]) b[4] = b[3]<=7.5 ? "Junior" : /^Tecton/.test(b[1]) ? "Touring (pin)" : /^Shift/.test(b[1]) ? "Touring (hybrid)" : /^(Pivot|Warden|Strive|STH2|Attack|Protector Attack)/.test(b[1]) ? "Freeride" : "Alpine";
+  if(b[0]==="Marker" && b[1]==="Jester 18 Pro") b.hidden = true;       // same scale as Jester Pro; kept so older records still match
+});
 
 // Factory edge angles. src "pub" = published by the maker or a retailer chart built from maker reps;
 // src "typ" = no published figure found, industry default shown. kind: ski | board.
@@ -436,7 +443,7 @@ const SKIS = [
  ["K2","Pinnacle 85–95 · all-mountain (2016–2019)",1.2,2,"brand"],["K2","Pinnacle 105–118 · freeride (2016–2019)",1.5,1.5,"brand"],
  ["K2","Charger / Konic / iKonic · frontside (2016–2019)",1.2,2,"pub"],
  ["K2","Alluvit / Luvit / Thrillseeker · women's all-mountain (2016–2019)",1.2,2,"brand"],
- ["K2","Annex 98 / Hardside / Rictor 90 · all-mountain (2012–2016)",1.2,2,"brand"],["K2","Annex 108–118 / Sidestash / Shreditor 102–112 · freeride (2012–2016)",1.5,1.5,"brand"],
+ ["K2","Annex 98 / Hardside · all-mountain (2012–2016)",1.2,2,"brand"],["K2","Annex 108–118 / Sidestash / Shreditor 102–112 · freeride (2012–2016)",1.5,1.5,"brand"],
  ["K2","AMP series: Rictor, Photon, Velocity, Bolt, Charger · frontside (2010–2015)",1.2,2,"brand"],["K2","Apache series · frontside (2010–2012)",1.2,2,"brand"],
  ["K2","Coomba / Coomback / Backside · touring/freeride (2010–2015)",1.5,1.5,"brand"],["K2","Obsethed / Hellbent / Pettitor / Darkside · powder (2010–2015)",1.5,1.5,"brand"],
  ["K2","Kung Fujas / Shreditor 92 / Silencer / Press / Domain · freestyle (2010–2015)",1.2,2,"brand"],
@@ -532,10 +539,11 @@ const SKIS = [
  ["Rossignol","Snowboards (all models)",1,1,"typ","board"],
  ["Salomon","Snowboards (all models)",1,1,"typ","board"],
  ["YES.","Snowboards (all models)",0,0,"pub","board","Ships at 0° base and 90° side."],
- // Older brand-level entries: kept so customers saved with them still match; hidden from the pickers.
+ // Older entries: kept so customers saved with them still match; hidden from the pickers.
+ ["K2","Annex 98 / Hardside / Rictor 90 · all-mountain (2012–2016)",1.2,2,"brand"],
  ["Head","Recreational / Supershape / iSpeed / iRace (range 0.8–1.2 base, 1.5–2 side)",1,2,"pub"], ["Head","iSL RD / iGS RD FIS and Pro race (side 1.5–2)",0.4,2,"pub"],["Head","Speed skis (base 0.6–0.8)",0.7,2,"pub"], ["K2","Mindbender 85–99 / Reckoner 92 / Charger / Poacher / Wayback 80–96",1.2,2,"pub"], ["K2","Mindbender 106+ / Reckoner 102–110 / Pon2oon / juniors",1.5,1.5,"pub"], ["Rossignol","Consumer models",1,2,"pub"],["Rossignol","Hero adult race (R22 plate)",0.5,3,"pub"], ["Völkl","All except FIS race and adult Pro (87.6° side)",1.4,2.4,"pub"],
 ];
-SKIS.slice(-8).forEach(r=>{ r.hidden = true; });        // the 8 older brand-level rows above
+SKIS.slice(-9).forEach(r=>{ r.hidden = true; });        // the 9 older rows above
 
 
 const STYLES = [["freeride","Freeride"],["slalom","Slalom"],["superg","Super G"],["groomed","Resort (groomed)"],["glades","Resort (glades)"],["park","Park"]];
@@ -581,15 +589,19 @@ const GRIND_GENERAL = [
  "A fresh grind leaves the base dry. Hot wax straight away, and repeat the wax cycle before the gear goes out."
 ];
 function grindAdvice(ski, unknown){
-  if(unknown) return {level:"care", src:"shop", text:"This model is not in the list. Before grinding, sight down the base and lay a true bar across the tip and tail: a spoon, hull or lifted-edge shape there is by design and must not be ground flat."};
+  if(unknown || ski.guess) return {level:"care", src:"shop", text:"This model is not in the list. Before grinding, sight down the base and lay a true bar across the tip and tail: a spoon, hull or lifted-edge shape there is by design and must not be ground flat."};
   const g = GRIND[ski[0]+"|"+ski[1]];
   return g ? {level:g[0], src:g[1], text:g[2]} : {level:"ok", src:"", text:"No shaped-base restriction is known for this model. It can be ground flat in the normal way."};
 }
 function edgeAdvice(ski, style){
   const kind = ski[5]||"ski", rec = EDGE_REC[kind][style].slice(), notes = [], cap = ski[7];
   if(cap && (rec[0]>cap[0] || rec[1]>cap[1])){ rec[0] = Math.min(rec[0],cap[0]); rec[1] = Math.min(rec[1],cap[1]); notes.push(cap[2] || "Capped at the maker’s recommended maximum of "+cap[0]+"° base and "+cap[1]+"° side."); }
-  if(rec[0] < ski[2]-0.05) notes.push("Recommended base bevel is lower than factory. Base bevel can only be reduced with a stone grind to reset the base, so price that in or stay at the factory base.");
-  if(rec[0] > ski[2]+0.05) notes.push(ski[2]===0 ? "This board ships with no base bevel. Adding one removes edge material and cannot be undone without a grind, so confirm with the customer first; staying at factory is the no-cost option." : "Recommended base bevel is higher than factory. This removes edge material and cannot be undone without a grind; confirm with the customer first.");
+  // Shop rules: 0.5° steps only (the limit of the shop's tools), and no base below factory, which needs a grind, unless it is a racing style.
+  const race = style==="slalom" || style==="superg", keep = Math.ceil((ski[2]-0.05)*2)/2, held = !race && rec[0]<keep;
+  if(held) rec[0] = keep;
+  if(rec[0] < ski[2]-0.05) notes.push("Racing setting: this base bevel is lower than factory, which needs a stone grind to reset the base first. Price that in, or stay at the factory base.");
+  if(held && rec[0] > ski[2]+0.05) notes.push("Factory base is "+ski[2]+"°. "+rec[0]+"° is the nearest 0.5° step that does not need a grind. If the base edge is in good shape, leave it at factory.");
+  else if(rec[0] > ski[2]+0.05) notes.push(ski[2]===0 ? "This board ships with no base bevel. Adding one removes edge material and cannot be undone without a grind, so confirm with the customer first; staying at factory is the no-cost option." : "Recommended base bevel is higher than factory. This removes edge material and cannot be undone without a grind; confirm with the customer first.");
   if(rec[1] < ski[3]-0.05) notes.push("Factory side angle is already sharper than this style needs. Keeping the factory side angle saves edge life; going blunter wastes steel.");
   if(ski[4]==="brand") notes.push("Factory figure comes from the maker’s published rule for this type of ski; this family is not named in their chart. Measure with a bevel gauge before cutting.");
   if(ski[4]==="typ") notes.push("No published factory figure for this model, so the industry default is shown. Measure with a bevel gauge before cutting.");
@@ -598,7 +610,7 @@ function edgeAdvice(ski, style){
 
 // Beaver Wax: temperature split and iron settings as published by Beaver Wax (Warm −1°C and above, Cold −2°C and below).
 const WAXES = {
- warm:{name:"Beaver Wax Warm Temp",iron:130}, all:{name:"Beaver Wax All Temp",iron:140}, cold:{name:"Beaver Wax Cold Temp",iron:150},
+ warm:{name:"Beaver Wax Warm Temp",iron:130}, cold:{name:"Beaver Wax Cold Temp",iron:150},
  damfast:{name:"Beaver Wax DamFast",iron:140}, graphene:{name:"Beaver Wax Graphene Infused",iron:140}
 };
 function waxAdvice(c){
@@ -696,6 +708,20 @@ function shopifyRows(recs){
   }
   return {kind:"none"};
 }
+const fold = t=>String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[—–/().,+-]/g," ");
+const bare = t=>fold(String(t).replace(/\([^)]*\b20\d\d[^)]*\)/g," ")).replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();   // years in brackets do not count
+// Families often share one email, so an email alone never joins two records: the name has to match too.
+const sameName = (a,b)=> bare(a.name||"")===bare(b.name||"");
+function samePerson(list, c){
+  return (c.shopifyId && list.find(x=>x.shopifyId && String(x.shopifyId)===String(c.shopifyId))) || (c.email && list.find(x=>x.email && x.email.toLowerCase()===c.email.toLowerCase() && sameName(x,c))) || null;
+}
+// For Shopify files: a lone email match is that account's customer; with several, the name decides.
+function shopMatch(list, c){
+  const hit = samePerson(list, c); if(hit) return hit;
+  if(!c.email) return c.name ? list.find(x=>sameName(x,c)) : null;
+  const L = list.filter(x=>x.email && x.email.toLowerCase()===c.email.toLowerCase());
+  return L.length===1 && !(c.shopifyId && L[0].shopifyId) ? L[0] : null;
+}
 function mergeDb(db, inc){
   let added = 0, updated = 0;
   // deletions travel as tombstones {id: time deleted}
@@ -704,7 +730,7 @@ function mergeDb(db, inc){
   ["customers","services"].forEach(k=>Object.entries(it[k]||{}).forEach(([id,t])=>{ if(!db.tomb[k][id] || t>db.tomb[k][id]) db.tomb[k][id] = t; }));
   (inc.customers||[]).forEach(c=>{
     if(db.tomb.customers[c.id]) return;
-    let cur = db.customers.find(x=>x.id===c.id) || (c.email && db.customers.find(x=>x.email && x.email===c.email));
+    let cur = db.customers.find(x=>x.id===c.id) || samePerson(db.customers.filter(x=>!(inc.customers||[]).some(y=>y.id===x.id)), c);
     if(!cur){ db.customers.push(c); added++; return; }
     updated++;
     const newer = (c.updatedAt||0) > (cur.updatedAt||0);
@@ -726,10 +752,13 @@ function mergeDb(db, inc){
 const KEY = "topsheetz_bench_v1";
 const Store = {
   mem:null, persistent:true,
-  load(){ try{ const s = localStorage.getItem(KEY); if(s) return JSON.parse(s); }catch(e){ this.persistent=false; } return this.mem || {v:1, customers:[], places:[], lastWx:null}; },
-  save(db){ this.mem = db; try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){ this.persistent=false; } }
+  load(){ try{ const s = localStorage.getItem(KEY); if(s) return JSON.parse(s); }catch(e){ this.persistent=false; } return this.mem || {v:1, customers:[], lastWx:null}; },
+  save(db){
+    this.mem = db; try{ localStorage.setItem(KEY, JSON.stringify(db)); this.persistent = true; }catch(e){ this.persistent = false; }
+    const w = document.getElementById("saveWarn"); if(w) w.hidden = this.persistent;
+  }
 };
-let db = Store.load(); db.customers = db.customers||[]; db.places = db.places||[];
+let db = Store.load(); db.customers = db.customers||[]; delete db.places;
 const save = ()=>{ Store.save(db); Sync.queue(); };
 const tomb = (k,id)=>{ db.tomb = db.tomb||{}; db.tomb[k] = db.tomb[k]||{}; db.tomb[k][id] = Date.now(); };
 
@@ -812,10 +841,14 @@ var Sync = {
       if(id){
         let r = await this.api("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media");
         if(r.status===404){ id = await this.findFile(); r = id ? await this.api("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media") : null; }
-        if(r && r.ok){ try{ remote = await r.json(); }catch(e){ remote = null; } }
+        if(r && r.ok){                        // never write over a file that could not be read
+          const txt = await r.text();
+          if(txt.trim()){ try{ remote = JSON.parse(txt); }catch(e){ remote = null; }
+            if(!remote || remote.app!=="topsheetz-bench" || !Array.isArray(remote.customers)) throw new Error("The sync file in Google Drive could not be read, so it was left alone. In Drive, restore an earlier version of "+SYNC_FILE+"."); }
+        }
         else if(r) throw new Error("Google Drive replied "+r.status+".");
       }
-      const sig = ()=>JSON.stringify(db.customers.map(c=>[c.id,c.updatedAt||0,(c.services||[]).length]));
+      const sig = ()=>JSON.stringify(db.customers.map(c=>[c.id,c.updatedAt||0,(c.services||[]).length,c.orders||[]]));
       const before = sig();
       if(remote && remote.app==="topsheetz-bench") mergeDb(db, remote);
       const body = JSON.stringify({app:"topsheetz-bench", v:1, synced:new Date().toISOString(), customers:db.customers, tomb:db.tomb||{}});
@@ -859,7 +892,7 @@ const hasCust = id=> !!(id && db.customers.some(c=>c.id===id));
 const state = {tab:["customers","summary","din","edges","wax","weather","data"].includes(ui.tab)?ui.tab:"customers",
   activeId:hasCust(ui.activeId)?ui.activeId:null, openId:hasCust(ui.openId)?ui.openId:null,
   ticket:ui.ticket||{}, ran:ui.ran||{}, form:(ui.form && (ui.form.type==="cust" && !ui.form.cid || hasCust(ui.form.cid)))?ui.form:null,
-  scroll:{}, wx:db.lastWx||null, place:null};
+  scroll:{}, wx:db.lastWx||null};
 const FIELDS = ["dW","dWu","dHf","dHi","dAge","dBsl","dType","dBind","dMin","dMax","eBrand","eModelPick","eModel","eStyle","wLo","wHi","wTerr","wDisc","wDirty","xQ","xFrom","xTo","xDay","xNight","xUrl","xText"];
 function formValues(){
   const o = {}; document.querySelectorAll("#v-customers input[id],#v-customers select[id],#v-customers textarea[id]").forEach(el=>{ if(el.id!=="cQ") o[el.id] = el.type==="checkbox"?el.checked:el.value; });
@@ -881,9 +914,8 @@ const MAIN = document.querySelector("main");
 const scrollTop = y=>{ MAIN.scrollTop = y||0; };
 const esc = s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = ()=> (crypto.randomUUID ? crypto.randomUUID() : "id-"+Date.now()+"-"+Math.random().toString(36).slice(2));
-const today = ()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const today = ()=>todayIso();
 const num = v=>{ const n=parseFloat(v); return isNaN(n)?null:n; };
-const deg = v=> v==null||v===""?"–":v+"°";
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>t.style.display="none",2600); }
 const skLb = s=> s.weightLb!=null ? s.weightLb : (s.weightKg ? Math.round(s.weightKg*2.20462) : null);
 const skIn = s=> s.heightIn!=null ? s.heightIn : (s.heightCm ? Math.round(s.heightCm/2.54) : null);
@@ -918,10 +950,50 @@ const typeName = v=>{ const t = TYPES.find(x=>x[0]===String(v)); return t?t[1]+"
 const typeOptions = sel=> TYPES.map(t=>`<option value="${t[0]}" ${String(sel)===t[0]?"selected":""}>${t[1]} — ${t[3]} (${t[2]})</option>`).join("");
 $("dType").innerHTML = typeOptions("1");
 const styleName = v=>{ const t = STYLES.find(x=>x[0]===v); return t?t[1]:""; };
-function findSki(text){
-  const v = (text||"").trim().toLowerCase();
-  let ski = SKIS.find(s=>(s[0]+" — "+s[1]).toLowerCase()===v) || (v && SKIS.find(s=>(s[0]+" "+s[1]).toLowerCase().includes(v))) || (v && SKIS.find(s=>v.includes(s[0].toLowerCase())));
-  return ski ? {ski, unknown:false} : {ski:SKIS.find(s=>s[0]==="Other ski"), unknown:true};
+// Finds the list entry for a saved or typed name. kind ("ski" or "board") helps when a brand makes both.
+// Returns {ski, unknown, exact}: exact = the name is a list entry; unknown = nothing about it is known.
+const COMMON = new Set("all model models consumer series ski skis snowboard snowboards board boards adult kids race pro w jr junior the and with most brands recreational".split(" "));
+const skiMain = s=>s[1].split(" · ")[0];
+function findSki(text, kind){
+  const other = SKIS.find(s=>s[0]==="Other ski"), anyBoard = SKIS.find(s=>s[0]==="Snowboard");
+  const full = fold(text||"").replace(/\s+/g," ").trim(), v = bare(text||"").replace(/\b(19|20)\d\d\b/g," ").replace(/\s+/g," ").trim();
+  const none = {ski:kind==="board"?anyBoard:other, unknown:true, exact:false}; if(!v) return none;
+  const label = s=>s[0]+" "+s[1];
+  const same = SKIS.find(s=>fold(label(s)).replace(/\s+/g," ").trim()===full) || SKIS.find(s=>bare(label(s))===v);
+  if(same) return {ski:same, unknown:false, exact:true};
+  const shown = SKIS.filter(s=>!s.hidden && s!==other && s!==anyBoard);
+  const brand = [...new Set(shown.map(s=>s[0]))].sort((a,b)=>b.length-a.length).find(b=>(v+" ").startsWith(bare(b)+" "));
+  const toks = (brand ? v.slice(bare(brand).length) : v).split(" ").filter(Boolean), saysBoard = toks.some(t=>/^(snow|split)?boards?$/.test(t));
+  const want = saysBoard ? "board" : kind;
+  let rows = brand ? shown.filter(s=>s[0]===brand) : shown;
+  if(want && rows.some(s=>(s[5]||"ski")===want)) rows = rows.filter(s=>(s[5]||"ski")===want);
+  let best = null, top = 0;
+  rows.forEach(s=>{
+    const main = skiMain(s), words = bare(main).split(" "), kindWords = bare(s[1].slice(main.length)).split(" ");
+    const spans = [...main.matchAll(/(\d{1,3})\s*–\s*(\d{1,3})/g)].map(m=>[+m[1],+m[2]]);
+    let score = 0, named = false, missed = false;
+    toks.forEach(t=>{
+      const n = /^\d{1,3}(?=\D|$)/.exec(t);
+      if(n){ const x = +n[0];
+        if(words.includes(t) || words.includes(n[0])) score += 3;
+        else if(spans.some(r=>x>=r[0]&&x<=r[1])) score += 2.5;
+        else if(spans.length) score -= 0.5+Math.min(...spans.map(r=>Math.min(Math.abs(x-r[0]),Math.abs(x-r[1]))))/100;
+      }
+      else if(words.includes(t)){ if(COMMON.has(t)) score += 1; else { score += 2; if(brand || t.length>3) named = true; } }
+      else { if(kindWords.includes(t) || kindWords.includes(t+"s")) score += 0.4; if(t.length>2) missed = true; }
+    });
+    if(/junior/.test(s[1]) && !toks.some(t=>/^(jr|junior|youth|kids?|team)$/.test(t)) && toks.some(t=>/^\d{2,3}/.test(t))) score -= 1.5;   // adult widths are not junior skis
+    if(named && (brand || !missed) && score>top){ top = score; best = s; }
+  });
+  if(best) return {ski:best, unknown:false, exact:false};
+  if(!brand) return saysBoard ? {ski:anyBoard, unknown:true, exact:false} : none;
+  // Brand is known but the model is not listed: use its general entry, or the figures most of its models share.
+  const pool = rows.some(s=>(s[5]||"ski")==="ski") && want!=="board" ? rows.filter(s=>(s[5]||"ski")==="ski") : rows;
+  const general = pool.find(s=>/\ball\b|consumer models|, adult|splitboards/i.test(s[1]) && !/·|:/.test(s[1]));
+  if(general) return {ski:general, unknown:false, exact:false, loose:true};
+  const n = {}; pool.forEach(s=>{ const k = s[2]+"|"+s[3]; n[k] = (n[k]||0)+1; });
+  const [b,d] = Object.keys(n).sort((x,y)=>n[y]-n[x])[0].split("|").map(Number), g = [brand,"model not listed",b,d,"brand",pool[0][5]||"ski"]; g.guess = true;
+  return {ski:g, unknown:false, exact:false, loose:true};
 }
 // A customer can own several skis or boards. Each item: {gear, binding, style}. The chosen one is mirrored into
 // c.gear / c.binding / c.style, which every tool and the service form already read.
@@ -953,7 +1025,8 @@ const gearLabel = g=> [g.gear||"Unnamed ski or board", styleName(g.style)].filte
 const waxName = w=> w.primary.name.replace("Beaver Wax ","") + (w.under?" over "+w.under.name.replace("Beaver Wax ",""):"");
 // Recommended settings for a service: tool results from this visit first, then the customer's saved profile.
 function recFor(c){
-  const t = state.ticket, sk = c.skier||{}, r = {}, src = {}, g = {};
+  // Tool results belong to whoever is on the bench; anyone else gets settings from their own file only.
+  const t = c.id && c.id!==state.activeId ? {} : state.ticket, sk = c.skier||{}, r = {}, src = {}, g = {};
   if((c.kind||gearKind(c))==="board"){
     if(!blank(c.front)) r.front = c.front; if(!blank(c.rear)) r.rear = c.rear; if(c.stance) r.stance = c.stance;
     if(c.mount==="channel"){ if(!blank(c.frontPos)) r.frontPos = c.frontPos; if(!blank(c.rearPos)) r.rearPos = c.rearPos; }
@@ -966,7 +1039,7 @@ function recFor(c){
   }
   if(!g.binding && c.binding) g.binding = c.binding;
   if(t.edge){ r.base = t.edge.recBase; r.side = t.edge.recSide; src.edge = t.edge.src||"edge tool"; g.equipment = t.edge.label; }
-  else if(c.gear && c.style){ const e = edgeAdvice(findSki(c.gear).ski, c.style); r.base = e.recBase; r.side = e.recSide; src.edge = "profile"; }
+  else if(c.gear && c.style){ const e = edgeAdvice(findSki(c.gear, c.kind).ski, c.style); r.base = e.recBase; r.side = e.recSide; src.edge = "profile"; }
   if(!g.equipment && c.gear) g.equipment = c.gear;
   if(t.wax){ r.wax = t.wax.name; r.iron = t.wax.iron; src.wax = "wax tool"; }
   else if(c.style){
@@ -1159,7 +1232,7 @@ function customerForm(c, rows){
   const drawRows = L=>{
     $("fGearRows").innerHTML = L.map((g,i)=>gearRowHtml(i,g)).join("");
     L.forEach((g,i)=>{ gearPicker("fBrand"+i, "fModel"+i, "fGear"+i);
-      combo("fBind"+i, BINDINGS.map(x=>x[0]+" "+x[1]), "Not in the list. Keep what you typed."); });
+      combo("fBind"+i, BINDINGS.filter(x=>!x.hidden).map(x=>x[0]+" "+x[1]), "Not in the list. Keep what you typed."); });
   };
   let start = gearList(c).map(g=>({...g, kind:gearKind(g)})); if(!start.length) start = [{gear:"",binding:"",style:""}];
   while(rows && start.length<rows) start.push({gear:"",binding:"",style:""});
@@ -1169,7 +1242,7 @@ function customerForm(c, rows){
     // picking a snowboard model switches the row to Snowboard on its own
     if(e.target.dataset.gearpick!=null){ const i = e.target.dataset.gearpick;
       if(isBoardName(e.target.value)){ $("fKind"+i).value = "board"; if(/^burton/i.test(e.target.value) && !$("fMount"+i).value) $("fMount"+i).value = "channel"; }
-      else if(findSki(e.target.value).unknown===false) $("fKind"+i).value = "ski"; }
+      else { const f = findSki(e.target.value); if(!f.unknown && !f.loose) $("fKind"+i).value = "ski"; } }
     syncGearSections(); preview();
   });
   $("fGearRows").addEventListener("click", e=>{ const b = e.target.closest("[data-rmgear]"); if(!b) return;
@@ -1195,7 +1268,7 @@ function customerForm(c, rows){
       const brd = g.kind==="board" ? `<div class="readout"><div class="dial" style="background:var(--surface)"><b>${esc(fmtAng(g.front))}</b><small>Front binding</small></div><div class="dial" style="background:var(--surface)"><b>${esc(fmtAng(g.rear))}</b><small>Rear binding</small></div><div class="dial" style="background:var(--surface)"><b style="font-size:1.4rem">${esc(g.stance||"–")}</b><small>Ride direction</small></div></div>` : "";
       const chl = g.kind==="board" && chText(g) ? `<p class="note">${esc(chText(g))}</p>` : "";
       if(en.length) return head+brd+chl+`<p class="note">Edge angles need: ${en.join(", ")}.</p>`;
-      const f = findSki(g.gear), e = edgeAdvice(f.ski, g.style), gr = grindAdvice(f.ski, f.unknown || f.ski[0]==="Other ski");
+      const f = findSki(g.gear, g.kind), e = edgeAdvice(f.ski, g.style), gr = grindAdvice(f.ski, f.unknown || f.ski[0]==="Other ski");
       return head+brd+chl+`<div class="readout"><div class="dial" style="background:var(--surface)"><b>${e.recBase}°</b><small>Base edge</small></div><div class="dial" style="background:var(--surface)"><b>${e.recSide}°</b><small>Side edge</small></div></div>
         ${gr.level==="no"?`<div class="warn"><strong>Not for a flat base grind.</strong> See the Edges tab for the maker’s instruction.</div>`:""}`;
     }).join("");
@@ -1257,7 +1330,7 @@ function serviceForm(c, s){
       <output class="recval" id="r_${k}" aria-label="Recommended ${label}">${recCell(k)}</output>
       ${k==="stance"
         ? `<select class="actual" id="a_${k}" aria-label="Actual ${label}"><option value=""></option><option ${a[k]==="Regular"?"selected":""}>Regular</option><option ${a[k]==="Goofy"?"selected":""}>Goofy</option></select>`
-        : `<input class="actual" id="a_${k}" aria-label="Actual ${label}" ${k==="wax"?'':`type="number" inputmode="decimal" step="${["front","rear","frontPos","rearPos"].includes(k)?"any":"0.25"}"`} value="${esc(blank(a[k])?"":a[k])}">`}</div>`).join("")}
+        : `<input class="actual" id="a_${k}" aria-label="Actual ${label}" ${k==="wax"?'':`type="number" inputmode="decimal" step="${["front","rear","frontPos","rearPos"].includes(k)?"any":["base","side"].includes(k)?"0.5":"0.25"}"`} value="${esc(blank(a[k])?"":a[k])}">`}</div>`).join("")}
     <p class="note">${n?"Actual values start at the recommendation. Change any that differ; changed values are outlined in amber.":"Recommended values are as saved with this tune and cannot be changed."}</p>
     <div class="row"><button id="sReset">Set actual to recommended</button></div>
     <label style="margin-top:.6rem"><span>Notes</span><textarea id="sNotes">${esc(s.notes||"")}</textarea></label>
@@ -1270,7 +1343,7 @@ function serviceForm(c, s){
     Object.assign(s, {kind, mount,date:$("sDate").value||today(), equipment:$("sEq").value.trim(), binding:$("sBind").value.trim(), order:$("sOrder").value,
       act, notes:$("sNotes").value.trim(), updatedAt:Date.now()});
     c.services = c.services||[]; if(n) c.services.unshift(s);
-    c.updatedAt = Date.now(); save(); if(n) state.ticket = {}; state.form = null; svcCtx = null; toast(n?"Service saved":"Tune updated"); renderCustomers();
+    c.updatedAt = Date.now(); save(); if(n && c.id===state.activeId) state.ticket = {}; state.form = null; svcCtx = null; toast(n?"Service saved":"Tune updated"); renderCustomers();
   };
   if(!n) $("sDel").onclick = ()=>{ if(confirm("Delete this tune record?")){ tomb("services", s.id); c.services = c.services.filter(x=>x.id!==s.id); c.updatedAt=Date.now(); save(); state.form = null; svcCtx = null; toast("Tune deleted"); renderCustomers(); } };
 }
@@ -1314,7 +1387,7 @@ $("v-customers").addEventListener("click", e=>{
         if(state.activeId) { benchFill(now); go("summary"); } else { clearBench(); toast(c.name+" is off the bench. DIN, Edges and wax discipline cleared."); }
       });
     }
-    case "del": if(confirm("Delete "+c.name+" and all their service history"+(Sync.on()?" from every synced device":" from this device")+"?")){ tomb("customers", c.id); db.customers = db.customers.filter(x=>x.id!==c.id); if(state.activeId===c.id){ state.activeId=null; clearBench(); } state.openId=null; save(); chip(); toast("Customer deleted"); renderCustomers(); } return;
+    case "del": if(confirm("Delete "+c.name+" and all their service history"+(Sync.on()?" from every synced device":" from this device")+"?")){ tomb("customers", c.id); if(c.shopifyId) tomb("customers", "shopify-"+c.shopifyId); db.customers = db.customers.filter(x=>x.id!==c.id); if(state.activeId===c.id){ state.activeId=null; clearBench(); } state.openId=null; save(); chip(); toast("Customer deleted"); renderCustomers(); } return;
   }
 });
 $("activeChip").onclick = ()=>{ if(state.form && state.form.cid===state.activeId) return go("customers"); state.form = null; svcCtx = null; state.openId = state.activeId; go("customers"); };
@@ -1330,7 +1403,6 @@ document.querySelector("main").addEventListener("click", e=>{
 
 /* ===================== DIN ===================== */
 // Searchable picker drawn in the page itself (the built-in browser list misbehaves inside Android app views).
-const fold = t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[—–\/().,+-]/g," ");
 function combo(inputId, labels, emptyMsg){
   const inp = $(inputId), box = $(inputId+"List"), list = ()=> typeof labels==="function" ? labels() : labels;
   const hide = ()=>{ box.hidden = true; };
@@ -1368,7 +1440,7 @@ function gearPicker(brandId, modelId, hiddenId){
     if(v.includes(" — ")){ const [b,m] = splitGear(v); $(brandId).value = b; $(modelId).value = m; } sync(); });
 }
 function setGear(brandId, modelId, hiddenId, v){ const [b,m] = splitGear(v); $(brandId).value = b; $(modelId).value = m; $(hiddenId).value = v||""; }
-combo("dBind", BINDINGS.map(b=>b[0]+" "+b[1]), "Not in the list. Keep what you typed and enter the scale min and max from the binding.");
+combo("dBind", BINDINGS.filter(b=>!b.hidden).map(b=>b[0]+" "+b[1]), "Not in the list. Keep what you typed and enter the scale min and max from the binding.");
 $("dBind").addEventListener("change", ()=>{
   const b = BINDINGS.find(x=>(x[0]+" "+x[1]).toLowerCase()===$("dBind").value.trim().toLowerCase());
   if(b){ $("dMin").value=b[2]; $("dMax").value=b[3]; }
@@ -1465,12 +1537,12 @@ function renderSummary(){
   const note = (t,bad)=> t ? `<div class="sumnote${bad?" bad":""}">${esc(t)}</div>` : "";
   const card = (tab,title,vals,notes)=>`<div class="sumcard" role="button" tabindex="0" data-sum="${tab}" aria-label="${title}: open inputs"><h2>${title}<span aria-hidden="true">Edit ›</span></h2><div class="sumvals${(vals.match(/<small>/g)||[]).length>2?" three":""}">${vals}</div>${notes}</div>`;
   // Edges
-  const f = findSki(g.equipment||""), haveSki = !!g.equipment;
+  const f = findSki(g.equipment||"", who.kind), haveSki = !!g.equipment;
   let edge;
   if(r.base!=null){
     const gr = grindAdvice(f.ski, f.unknown || f.ski[0]==="Other ski" || f.ski[0]==="Snowboard");
     edge = card("edges","Edge angles", val(r.base+"°","Base edge")+val(r.side+"°","Side edge"),
-      gr.level==="no" ? note("Not for a flat base grind",true) : r.base<f.ski[2]-0.05 && !f.unknown ? note("Factory "+f.ski[2]+"° / "+f.ski[3]+"°. Going below the factory base needs a stone grind",true) : note((f.unknown||!haveSki?"Model not in the list, default":"Factory")+" "+f.ski[2]+"° / "+f.ski[3]+"°"+(f.ski[4]==="brand"||f.ski[4]==="typ"||f.unknown?". Check with a bevel gauge":"")));
+      gr.level==="no" ? note("Not for a flat base grind",true) : r.base<f.ski[2]-0.05 && !f.unknown ? note("Racing: factory "+f.ski[2]+"° / "+f.ski[3]+"°. This base needs a stone grind first",true) : note((f.unknown||!haveSki?"Model not in the list, default":"Factory")+" "+f.ski[2]+"° / "+f.ski[3]+"°"+(f.ski[4]==="brand"||f.ski[4]==="typ"||f.unknown?". Check with a bevel gauge":"")));
   } else edge = card("edges","Edge angles", val("–","Base edge")+val("–","Side edge"), note("Needs: "+[!who.gear&&"ski model",!who.style&&"riding style"].filter(Boolean).join(", ")));
   // DIN, or binding setup for a snowboard
   let din;
@@ -1530,6 +1602,7 @@ $("dLoad").onclick = ()=>{
 };
 $("dGo").onclick = ()=>{
   const w = num($("dW").value), h = (num($("dHf").value)||0)*12 + (num($("dHi").value)||0), isLb = $("dWu").value==="lb";
+  delete state.ticket.din; $("dOut").innerHTML = "";
   if(w==null) return toast("Enter the skier’s weight.");
   const r = dinCalc({weightLb:isLb?w:null, weightKg:isLb?null:w, heightIn:h, age:num($("dAge").value)||0, bsl:num($("dBsl").value)||0, type:+$("dType").value});
   const out = $("dOut");
@@ -1584,17 +1657,15 @@ $("eLoad").onclick = ()=>{
 $("wLoad").onclick = ()=>{
   const c = active(); if(!c) return toast("No customer on the bench. Pick one in Customers.");
   if(!c.style) return toast(c.name+" has no riding style saved. Add it with Edit details.");
-  $("wDisc").value = c.style; toast("Discipline filled from "+c.name);
+  $("wDisc").value = c.style; dropStale("wax"); toast("Discipline filled from "+c.name);
 };
 $("eGo").onclick = ()=>{
-  const v = $("eModel").value.trim().toLowerCase(), out = $("eOut");
-  let ski = SKIS.find(s=>(s[0]+" — "+s[1]).toLowerCase()===v) || (v && SKIS.find(s=>(s[0]+" "+s[1]).toLowerCase().includes(v))) || (v && SKIS.find(s=>v.includes(s[0].toLowerCase())));
-  let unknown = false;
-  if(!ski){ ski = SKIS.find(s=>s[0]==="Other ski"); unknown = true; }
-  const g = grindAdvice(ski, unknown || ski[0]==="Other ski" || ski[0]==="Snowboard"), r = edgeAdvice(ski, $("eStyle").value), label = unknown && v ? $("eModel").value.trim() : ski[0]+" "+ski[1];
+  const v = $("eModel").value.trim(), out = $("eOut"), on = active();
+  const {ski, unknown, exact} = findSki(v, on && on.gear===v ? on.kind : undefined);
+  const g = grindAdvice(ski, unknown || ski[0]==="Other ski" || ski[0]==="Snowboard"), r = edgeAdvice(ski, $("eStyle").value), label = v && !exact ? v.replace(" — "," ") : ski[0]+" "+ski[1];
   state.ticket.edge = {label, recBase:r.recBase, recSide:r.recSide};
   out.innerHTML = `<div class="card"><h2>${esc(label)}</h2>
-    ${unknown?'<div class="warn">That model is not in the built-in list, so the default factory figures are shown.</div>':""}
+    ${unknown?'<div class="warn">That model is not in the built-in list, so the default factory figures are shown.</div>':exact||!v?"":`<div class="note">${ski.guess?"This model is not listed, so "+esc(ski[0])+"’s usual figures are used.":"Matched to: "+esc(ski[0]+" "+ski[1])+". If that is not right, pick the model from the list."}</div>`}
     <div class="readout">
       <div class="dial"><b>${r.recBase}°</b><small>Recommended base</small></div>
       <div class="dial"><b>${r.recSide}°</b><small>Recommended side</small></div>
@@ -1615,7 +1686,7 @@ $("eGo").onclick = ()=>{
 /* ===================== WAX ===================== */
 $("wFromWx").onclick = ()=>{ if(applyWx()){ renderWx(); toast("Temps from "+wxRange().src); } else { go("weather"); toast("Pick a location to set the temperatures."); } };
 $("wGo").onclick = ()=>{
-  const lo = num($("wLo").value), hi = num($("wHi").value), out = $("wOut");
+  const lo = num($("wLo").value), hi = num($("wHi").value), out = $("wOut"); delete state.ticket.wax;
   if(lo==null && hi==null){ out.innerHTML = '<div class="warn">Enter at least one temperature, or pull temps from the weather tool.</div>'; return; }
   const r = waxAdvice({lo:lo==null?hi:lo, hi:hi==null?lo:hi, terrain:$("wTerr").value, disc:$("wDisc").value, dirty:$("wDirty").checked});
   state.ticket.wax = {name:r.primary.name.replace("Beaver Wax ","") + (r.under?" over "+r.under.name.replace("Beaver Wax ",""):""), iron:r.iron};
@@ -1791,12 +1862,12 @@ function renderData(){
   $("zCsv").onchange = e=>readFile(e.target, txt=>{
     const r = shopifyRows(parseCSV(txt)); let a = 0, u = 0;
     if(r.kind==="customers"){
-      r.customers.forEach(c=>{ let cur = db.customers.find(x=>(c.shopifyId&&x.shopifyId===c.shopifyId)||(c.email&&x.email===c.email));
+      r.customers.forEach(c=>{ let cur = shopMatch(db.customers, c);
         if(cur){ cur.shopifyId = c.shopifyId||cur.shopifyId; if(!cur.phone) cur.phone=c.phone; u++; }
         else { db.customers.push({id:uid(), name:c.name, email:c.email, phone:c.phone, shopifyId:c.shopifyId, notes:"", skier:{}, services:[], orders:[], updatedAt:Date.now()}); a++; } });
       save(); renderData(); toast(a+" customers added, "+u+" already here");
     } else if(r.kind==="orders"){
-      r.orders.forEach(o=>{ let cur = db.customers.find(x=>(o.email&&x.email===o.email)||(!o.email&&o.who&&x.name.toLowerCase()===o.who.toLowerCase()));
+      r.orders.forEach(o=>{ let cur = shopMatch(db.customers, {email:o.email, name:o.who});
         if(!cur){ if(!o.email && !o.who) return; cur = {id:uid(), name:o.who||o.email, email:o.email, phone:"", notes:"", skier:{}, services:[], orders:[], updatedAt:Date.now()}; db.customers.push(cur); a++; }
         cur.orders = (cur.orders||[]).filter(x=>x.name!==o.name); cur.orders.push({name:o.name, date:o.date, total:o.total, items:o.items}); cur.updatedAt=Date.now(); u++; });
       save(); renderData(); toast(u+" orders linked, "+a+" new customers");
@@ -1810,6 +1881,20 @@ document.querySelector("nav.tabs").addEventListener("click", e=>{ const b=e.targ
   if(b.dataset.tab==="customers" && state.tab==="customers" && !state.form){ state.openId = null; renderCustomers(); return scrollTop(0); }
   go(b.dataset.tab); });
 [["dGo","din"],["eGo","edges"],["wGo","wax"],["xParse","xparse"]].forEach(([id,k])=>$(id).addEventListener("click", ()=>{ state.ran[k] = true; }));
+// A result only stands while its inputs are unchanged. Any edit clears it, here and on the Summary, until it is worked out again.
+const RESULT = {
+  din:{view:"v-din", out:"dOut", go:"dGo", ran:"din", ids:["dW","dWu","dHf","dHi","dAge","dBsl","dType","dBind","dMin","dMax"], ask:"Calculate setting"},
+  edge:{view:"v-edges", out:"eOut", go:"eGo", ran:"edges", ids:["eModel","eStyle"], ask:"Show angles"},
+  wax:{view:"v-wax", out:"wOut", go:"wGo", ran:"wax", ids:["wLo","wHi","wTerr","wDisc","wDirty"], ask:"Recommend wax"}};
+const resultSig = k=>RESULT[k].ids.map(id=>$(id).type==="checkbox"?$(id).checked:$(id).value.trim()).join("|");
+function dropStale(k){
+  const R = RESULT[k]; if(!state.ticket[k] || R.sig==null || R.sig===resultSig(k)) return;
+  delete state.ticket[k]; state.ran[R.ran] = false; R.sig = null;
+  $(R.out).innerHTML = `<div class="warn">The inputs changed, so the last result was cleared. Press ${R.ask}.</div>`; queueUI();
+}
+Object.keys(RESULT).forEach(k=>{ const R = RESULT[k];
+  $(R.go).addEventListener("click", ()=>{ R.sig = state.ticket[k] ? resultSig(k) : null; });
+  ["input","change"].forEach(ev=>$(R.view).addEventListener(ev, ()=>dropStale(k))); });
 (function restore(){
   const f = ui.fields||{};
   Object.keys(f).forEach(id=>{ const el = $(id); if(!el) return; if(el.type==="checkbox") el.checked = !!f[id]; else el.value = f[id]; });

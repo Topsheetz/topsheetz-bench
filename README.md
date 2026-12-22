@@ -1,5 +1,5 @@
 # TopSheetz Bench
+Offline ski and snowboard tuning lookups and service log for the TopSheetz shop. Open on a phone in Chrome and choose "Install app".
 
-Offline ski and snowboard tuning lookups for the TopSheetz shop. Open on a phone in Chrome and choose "Install app".
-
-No customer data is stored here: records live only on each device.
+No customer data is stored in this repository. Records live on the shop's devices and, when sync is on, in one file in the shop's own Google Drive.
+`apps-script/Code.gs` is the optional script that copies Shopify bookings into that file. Its Shopify secret is kept only in the script's own settings.

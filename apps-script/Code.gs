@@ -76,13 +76,20 @@ function mergeOrders(db, orders, now) {
     const entry = orderEntry_(o);
     if (entry.appt) appts++;
 
+    // Families can share an email: the name decides, and an email alone only counts when one customer has it.
+    const sameName = x => (x.name || '').trim().toLowerCase() === name.toLowerCase();
+    const byEmail = email ? db.customers.filter(x => (x.email || '').toLowerCase() === email) : [];
     let c = db.customers.find(x => sid && String(x.shopifyId || '') === sid)
-         || db.customers.find(x => email && (x.email || '').toLowerCase() === email)
-         || (!email ? db.customers.find(x => (x.name || '').toLowerCase() === name.toLowerCase()) : null);
+         || byEmail.find(sameName)
+         || (byEmail.length === 1 && !byEmail[0].shopifyId ? byEmail[0] : null)
+         || (!email ? db.customers.find(sameName) : null);
 
     if (!c) {
       if (!entry.appt && !entry.tuning) return;            // only bookings and tuning orders create new customers
       let id = 'shopify-' + sid;
+      // Deleted in the app: stays deleted unless they order again afterwards.
+      const gone = Object.keys(db.tomb.customers).filter(k => k === id || k.indexOf(id + '-') === 0).map(k => db.tomb.customers[k]);
+      if (gone.length && !(Date.parse(o.createdAt) > Math.max.apply(null, gone))) return;
       if (db.tomb.customers[id] || db.customers.some(x => x.id === id)) id += '-' + now;
       c = { id, shopifyId: sid, name, email, phone, notes: '', skier: {}, services: [], orders: [], updatedAt: now };
       db.customers.push(c); added++; changed = true;
@@ -106,7 +113,7 @@ function orderEntry_(o) {
   const items = [], entry = { name: o.name, id: String(o.legacyResourceId || ''), date: String(o.createdAt || '').slice(0, 10), total: Number((o.totalPriceSet && o.totalPriceSet.shopMoney.amount) || 0).toFixed(2), items };
   ((o.lineItems && o.lineItems.nodes) || []).forEach(li => {
     items.push((li.quantity || 1) + ' × ' + li.name);
-    if (/tun|wax|edge|grind/i.test(li.name)) entry.tuning = true;
+    if (isService_(li.name)) entry.tuning = true;
     const at = {}; (li.customAttributes || []).forEach(a => { at[a.key] = a.value; });
     if (at.Date && !entry.appt) {
       entry.appt = { date: isoDate_(at.Date), label: at.Date, time: at.Time || '', location: at.Location || '', service: li.name.replace(/^Mobile Ski & Snowboard Tuning - /, '') };
@@ -116,6 +123,11 @@ function orderEntry_(o) {
   if (!entry.tuning) delete entry.tuning;
   if (!entry.id) delete entry.id;
   return entry;
+}
+
+// Shop services, not products: wax bars, gift cards and graphics do not make someone a tuning customer.
+function isService_(n) {
+  return !/beaverwax|gift card|graphic/i.test(n) && /\b(tune|tunes|tuning|tune-?ups?|hot wax|wax service|edge \+ wax|sharpening|grind|season pass|repair|base restoration)\b/i.test(n);
 }
 
 function isoDate_(s) {
