@@ -151,7 +151,7 @@ th,td{text-align:left;padding:.4rem .5rem;border-top:1px solid var(--line);verti
 th{font-weight:600;color:var(--muted);border-top:0}
 .scroll{overflow-x:auto}
 nav.tabs{flex:none;z-index:6;background:var(--forest);border-top:1px solid rgba(0,0,0,.2);
-  display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px)}
 nav.tabs{box-shadow:0 -4px 12px var(--drop)}
 nav.tabs button,nav.tabs button:active{border:0;border-radius:0;background:none;box-shadow:none;transform:none;min-height:64px;padding:.35rem .1rem;font-size:.74rem;font-weight:500;
   color:var(--ivory);display:flex;flex-direction:column;align-items:center;gap:.15rem}
@@ -168,6 +168,31 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 .scale em{position:absolute;top:8px;width:4px;height:22px;background:var(--steel);border-radius:2px;transform:translateX(-2px)}
 .scale span{position:absolute;top:26px;font-size:.72rem;color:var(--muted)}
 @media (prefers-reduced-motion:no-preference){#toast{transition:opacity .2s}}
+/* Summary: always one screen. The section fills the space between the header and the menu and the cards share it. */
+main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
+#v-summary:not([hidden]){height:100%;display:flex;flex-direction:column;gap:.5rem;container-type:size}
+#v-summary .sumtop{flex:none;line-height:1.25;overflow:hidden}
+#v-summary .sumtop b{font-family:var(--head);font-size:1.15rem}
+#v-summary .sumtop div{font-size:.84rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#v-summary .sumgrid{flex:1 1 0;min-height:0;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:.5rem}
+#v-summary .sumcard{min-height:0;overflow:hidden;background:var(--surface);border:1px solid rgba(91,102,95,.18);border-radius:var(--radius);padding:.4rem .75rem;box-shadow:0 1px 3px var(--drop);cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:.1rem;line-height:1.25}
+#v-summary .sumcard h2 span{float:right;font-weight:500;text-decoration:underline;color:var(--steel)}
+#v-summary .sumcard h2{margin:0;font-size:.9rem;line-height:1.2;color:var(--sage-ink)}
+#v-summary .sumvals{display:flex;gap:.9rem;align-items:flex-end}
+#v-summary .sumvals>div{flex:1 1 0;min-width:0}
+#v-summary .sumvals b{display:block;font-family:var(--head);font-size:clamp(1.35rem,min(8.5cqh,13cqw),3.4rem);line-height:1.05;color:var(--ink);font-variant-numeric:tabular-nums}
+#v-summary .sumvals b.txt{font-size:clamp(1.05rem,min(5cqh,6cqw),1.8rem);line-height:1.15}
+#v-summary .sumvals i{font-style:normal;font-size:.55em}
+#v-summary .three b{font-size:clamp(1.3rem,min(7cqh,8.5cqw),2.6rem)}#v-summary .three b.txt{font-size:clamp(1rem,min(4.5cqh,5.5cqw),1.6rem)}
+#v-summary .sumvals small{font-size:.76rem;color:var(--sage-ink)}
+#v-summary .sumnote{font-size:.78rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#v-summary .sumnote.bad{color:var(--warn);background:var(--warnbg);border-radius:6px;padding:.1rem .4rem;font-weight:600}
+#v-summary .sumact{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:.6rem;padding-bottom:3px}
+@container (min-width:600px){#v-summary .sumgrid{grid-template-rows:minmax(0,1fr);grid-template-columns:repeat(3,minmax(0,1fr))}#v-summary .sumvals b{font-size:min(16cqh,5cqw)}#v-summary .sumvals b.txt{font-size:min(9cqh,2.9cqw)}#v-summary .three b{font-size:min(12cqh,3.8cqw)}#v-summary .three b.txt{font-size:min(8cqh,2.5cqw)}}
+@container (min-width:600px) and (min-height:560px){#v-summary .sumgrid{grid-template-rows:repeat(3,minmax(0,1fr));grid-template-columns:minmax(0,1fr)}}
+@container (max-height:430px) and (max-width:599px){#v-summary .sumtop b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#v-summary .sumtop div{-webkit-line-clamp:1}#v-summary .sumgrid,#v-summary{gap:.35rem}#v-summary .sumnote{font-size:.7rem;line-height:1.15}#v-summary .sumvals small{font-size:.68rem;line-height:1.1}#v-summary .sumcard{padding-top:.2rem;padding-bottom:.2rem;gap:0}#v-summary .sumvals b{font-size:1.3rem}#v-summary .sumvals b.txt{font-size:1rem}}
+@media (max-width:400px){nav.tabs button,nav.tabs button:active{font-size:.66rem}}
+@media (max-width:345px){nav.tabs button,nav.tabs button:active{font-size:.58rem}}
 /* Phone keyboard open: give the screen to the form, bring the menu back when it closes. */
 @media (max-height:460px){nav.tabs{display:none}#toast{bottom:1rem}}
 </style>
@@ -185,6 +210,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 <section id="v-customers"></section>
 
 <!-- DIN -->
+<section id="v-summary" hidden></section>
 <section id="v-din" hidden>
   <div class="card">
     <h2>Skier and binding</h2>
@@ -276,6 +302,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 
 <nav class="tabs" aria-label="Tools">
   <button data-tab="customers"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Customers</button>
+  <button data-tab="summary"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4M9 10h6M9 14h6M9 18h3"/></svg>Summary</button>
   <button data-tab="din"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-6"/><path d="M3 20h18"/></svg>DIN</button>
   <button data-tab="edges"><svg viewBox="0 0 24 24"><path d="M4 20V6l14 14z"/><path d="M4 14a6 6 0 0 1 4 6"/></svg>Edges</button>
   <button data-tab="wax"><svg viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>Wax</button>
@@ -288,7 +315,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.19.0";
+const APP_VERSION = "1.20.0";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -803,7 +830,7 @@ var Sync = {
       if(!w.ok) throw new Error("Google Drive replied "+w.status+".");
       Object.assign(this.info, {enabled:true, fileId:id, last:Date.now()}); this.persist();
       Store.save(db);
-      if(before!==sig()){ chip(); if(state.tab==="customers" && !state.form) renderCustomers(); if(state.tab==="data") renderData(); }
+      if(before!==sig()){ chip(); if(state.tab==="customers" && !state.form) renderCustomers(); if(state.tab==="summary") renderSummary(); if(state.tab==="data") renderData(); }
       this.set("ok");
     }catch(e){ this.set(e.message==="signin"?"signin":"error", e.message==="signin"?"":e.message); if(interactive && e.message!=="signin") toast("Sync failed: "+e.message); }
     finally{ this.busy = false; if(this.again){ this.again = false; this.queue(); } }
@@ -829,7 +856,7 @@ function paintSync(){
 const UIKEY = "topsheetz_bench_ui_v1";
 let ui = {}; try{ ui = JSON.parse(localStorage.getItem(UIKEY)||"{}")||{}; }catch(e){ ui = {}; }
 const hasCust = id=> !!(id && db.customers.some(c=>c.id===id));
-const state = {tab:["customers","din","edges","wax","weather","data"].includes(ui.tab)?ui.tab:"customers",
+const state = {tab:["customers","summary","din","edges","wax","weather","data"].includes(ui.tab)?ui.tab:"customers",
   activeId:hasCust(ui.activeId)?ui.activeId:null, openId:hasCust(ui.openId)?ui.openId:null,
   ticket:ui.ticket||{}, ran:ui.ran||{}, form:(ui.form && (ui.form.type==="cust" && !ui.form.cid || hasCust(ui.form.cid)))?ui.form:null,
   scroll:{}, wx:db.lastWx||null, place:null};
@@ -862,14 +889,15 @@ const skLb = s=> s.weightLb!=null ? s.weightLb : (s.weightKg ? Math.round(s.weig
 const skIn = s=> s.heightIn!=null ? s.heightIn : (s.heightCm ? Math.round(s.heightCm/2.54) : null);
 const ftIn = n=> n ? Math.floor(n/12)+"′"+Math.round((n%12)*10)/10+"″" : "";
 const active = ()=>db.customers.find(c=>c.id===state.activeId)||null;
-const TITLES = {customers:"Customers", din:"Binding DIN", edges:"Edge angles", wax:"Wax", weather:"Weather", data:"Data"};
+const TITLES = {customers:"Customers", summary:"Summary", din:"Binding DIN", edges:"Edge angles", wax:"Wax", weather:"Weather", data:"Data"};
 function go(tab){
   if(state.tab!==tab) state.scroll[state.tab] = MAIN.scrollTop;
-  state.tab = tab;
-  ["customers","din","edges","wax","weather","data"].forEach(t=>$("v-"+t).hidden = t!==tab);
+  state.tab = tab; MAIN.classList.toggle("fit", tab==="summary");
+  ["customers","summary","din","edges","wax","weather","data"].forEach(t=>$("v-"+t).hidden = t!==tab);
   document.querySelectorAll("nav.tabs button").forEach(b=> b.dataset.tab===tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   $("title").textContent = TITLES[tab];
   if(tab==="customers"){ if(state.form) refreshServiceRecs(); else renderCustomers(); }
+  if(tab==="summary") renderSummary();
   if(tab==="data") renderData();
   scrollTop(state.scroll[tab]);
   queueUI();
@@ -1283,7 +1311,7 @@ $("v-customers").addEventListener("click", e=>{
       return leaveBench(()=>{
         const now = db.customers.find(x=>x.id===c.id)||c;
         state.activeId = state.activeId===c.id?null:c.id; state.ticket = {}; chip(); renderCustomers();
-        if(state.activeId) benchToast(now, benchFill(now)); else { clearBench(); toast(c.name+" is off the bench. DIN, Edges and wax discipline cleared."); }
+        if(state.activeId) { benchFill(now); go("summary"); } else { clearBench(); toast(c.name+" is off the bench. DIN, Edges and wax discipline cleared."); }
       });
     }
     case "del": if(confirm("Delete "+c.name+" and all their service history"+(Sync.on()?" from every synced device":" from this device")+"?")){ tomb("customers", c.id); db.customers = db.customers.filter(x=>x.id!==c.id); if(state.activeId===c.id){ state.activeId=null; clearBench(); } state.openId=null; save(); chip(); toast("Customer deleted"); renderCustomers(); } return;
@@ -1407,7 +1435,7 @@ function clearBench(){
   ["dType","eStyle","wDisc"].forEach(id=>{ const el = $(id), i = [...el.options].findIndex(o=>o.defaultSelected); el.selectedIndex = i<0 ? 0 : i; });
   $("dBindType").textContent = ""; $("dOut").innerHTML = ""; $("eOut").innerHTML = ""; $("wOut").innerHTML = "";
   state.ran.din = state.ran.edges = state.ran.wax = state.ran.tType = state.ran.tStyle = false;
-  delete state.ticket.din; delete state.ticket.edge;
+  delete state.ticket.din; delete state.ticket.edge; delete state.ticket.wax;
   saveUI();
 }
 // Put a customer's profile into the DIN and Edges tabs and calculate, so both are ready without retyping.
@@ -1426,6 +1454,71 @@ function benchFill(c){
   saveUI();
   return done;
 }
+// One-screen view of everything needed at the bench. Each card opens its own tool.
+function renderSummary(){
+  const c = active(), who = c||{}, sk = who.skier||{}, board = !!c && (c.kind||gearKind(c))==="board";
+  // Profile-based results are worked out again from the file, so an edit or a sync from another device shows here.
+  const kept = state.ticket; state.ticket = {...kept};
+  ["din","edge"].forEach(k=>{ if(state.ticket[k] && state.ticket[k].src==="profile") delete state.ticket[k]; });
+  const {r, src, g} = recFor(who); const own = !!state.ticket.din; state.ticket = kept;
+  const val = (v,l,txt)=>`<div><b${txt?' class="txt"':""}>${esc(v)}</b><small>${esc(l)}</small></div>`;
+  const note = (t,bad)=> t ? `<div class="sumnote${bad?" bad":""}">${esc(t)}</div>` : "";
+  const card = (tab,title,vals,notes)=>`<div class="sumcard" role="button" tabindex="0" data-sum="${tab}" aria-label="${title}: open inputs"><h2>${title}<span aria-hidden="true">Edit ›</span></h2><div class="sumvals${(vals.match(/<small>/g)||[]).length>2?" three":""}">${vals}</div>${notes}</div>`;
+  // Edges
+  const f = findSki(g.equipment||""), haveSki = !!g.equipment;
+  let edge;
+  if(r.base!=null){
+    const gr = grindAdvice(f.ski, f.unknown || f.ski[0]==="Other ski" || f.ski[0]==="Snowboard");
+    edge = card("edges","Edge angles", val(r.base+"°","Base edge")+val(r.side+"°","Side edge"),
+      gr.level==="no" ? note("Not for a flat base grind",true) : r.base<f.ski[2]-0.05 && !f.unknown ? note("Factory "+f.ski[2]+"° / "+f.ski[3]+"°. Going below the factory base needs a stone grind",true) : note((f.unknown||!haveSki?"Model not in the list, default":"Factory")+" "+f.ski[2]+"° / "+f.ski[3]+"°"+(f.ski[4]==="brand"||f.ski[4]==="typ"||f.unknown?". Check with a bevel gauge":"")));
+  } else edge = card("edges","Edge angles", val("–","Base edge")+val("–","Side edge"), note("Needs: "+[!who.gear&&"ski model",!who.style&&"riding style"].filter(Boolean).join(", ")));
+  // DIN, or binding setup for a snowboard
+  let din;
+  if(board){
+    const ch = chText(who);
+    din = card("bindings","Bindings", val(fmtAng(r.front),"Front")+val(fmtAng(r.rear),"Rear")+val(r.stance||"–","Ride direction",true), note(ch || (r.front==null&&r.rear==null ? "No binding angles on file" : "Snowboard: no DIN")));
+  } else if(r.din!=null){
+    const nm = (g.binding||"").trim().toLowerCase(), bd = BINDINGS.find(b=>(b[0]+" "+b[1]).toLowerCase()===nm);
+    const mn = own && num($("dMin").value)!=null ? num($("dMin").value) : bd&&bd[2], mx = own && num($("dMax").value)!=null ? num($("dMax").value) : bd&&bd[3];
+    const off = mn!=null && mx!=null && (r.din<mn || r.din>mx);
+    const type = own ? $("dType").value : sk.type, bsl = own ? $("dBsl").value : sk.bsl;
+    const guess = own && blank(sk.type) && !state.ran.tType;
+    din = card("din","DIN", val(r.din,"Toe")+val(r.din,"Heel"),
+      off ? note("Outside the "+(g.binding||"binding")+" scale ("+mn+"–"+mx+")",true)
+      : guess ? note("Used the default skier type, "+typeName(type)+". Confirm with the customer",true)
+      : note([typeName(type), bsl?bsl+" mm sole":"", g.binding].filter(Boolean).join(" · ")));
+  } else {
+    const need = [!skLb(sk)&&"weight",!sk.bsl&&"boot sole length",blank(sk.type)&&"how they ski"].filter(Boolean);
+    const err = need.length ? "" : dinCalc({weightLb:skLb(sk), heightIn:skIn(sk)||0, age:sk.age||0, bsl:sk.bsl, type:+sk.type}).error;
+    din = card("din","DIN", val("–","Toe")+val("–","Heel"), err ? note(err,true) : note("Needs: "+need.join(", ")));
+  }
+  // Wax
+  const race = who.style==="slalom" || who.style==="superg";
+  const wax = card("wax","Wax", val(r.wax||"–","Wax type",true)+(r.iron!=null ? `<div><b>${esc(r.iron)}<i>°C</i></b><small>Iron</small></div>` : val("–","Iron")),
+    note(r.wax ? (src.wax==="saved forecast" ? "From the saved forecast"+(state.wx&&state.wx.place?" for "+state.wx.place:"") : src.wax==="wax tool" ? "From the Wax tab" : "Shop default for "+styleName(who.style)) : race ? "Needs: snow temperatures" : "Needs: riding style"));
+  $("v-summary").innerHTML = `<div class="sumtop"><b>${c?esc(c.name):"No customer on the bench"}</b><div>${c ? esc([who.gear||"No ski or board on file", styleName(who.style)].filter(Boolean).join(" · ")) : "Put a customer on the bench to fill this page."}</div></div>
+    <div class="sumgrid">${edge}${din}${wax}</div>
+    <div class="sumact">${c?`<button class="primary" data-act="record">Log service</button><button data-sum="customers">Customer file</button>`:`<button class="primary" data-sum="customers" style="grid-column:1/-1">Choose a customer</button>`}</div>`;
+}
+$("v-summary").addEventListener("click", e=>{ const b = e.target.closest("[data-sum]"); if(!b) return;
+  if(b.dataset.sum==="customers"){ if(!(state.form && state.form.cid===state.activeId)){ state.form = null; svcCtx = null; } state.openId = state.activeId||null; }
+  const to = b.dataset.sum;
+  if(to==="bindings"){                          // snowboard angles are entered in the customer's file
+    const c = active(); if(!c) return; state.openId = c.id;
+    if(state.form && state.form.type==="cust" && state.form.cid===c.id) go("customers"); else { state.form = null; svcCtx = null; go("customers"); customerForm(c); }
+    const row = $("fBrand"+(c.gearSel||0)); if(row) row.scrollIntoView({block:"start"}); return;
+  }
+  go(to); if(to==="customers") return;
+  scrollTop(0);
+  // Land on the first input that is still empty, so a gap can be filled straight away.
+  const c = active(), sk = (c&&c.skier)||{}, first = {din:["dW","dBsl"], edges:["eBrand","eModelPick"], wax:c && (c.style==="slalom"||c.style==="superg") && !state.ticket.wax ? ["wLo","wHi"] : []}[to]||[];
+  let id = first.find(i=>!$(i).value.trim());
+  if(!id && to==="din" && blank(sk.type) && !state.ran.tType) id = "dType";
+  if(!id && to==="edges" && !(c&&c.style) && !state.ran.tStyle) id = "eStyle";
+  if(!id && to==="wax" && !(c&&c.style) && !state.ran.tStyle) id = "wDisc";
+  if(id) $(id).focus();
+});
+$("v-summary").addEventListener("keydown", e=>{ if((e.key==="Enter"||e.key===" ") && e.target.matches(".sumcard")){ e.preventDefault(); e.target.click(); } });
 function benchToast(c, done){
   toast(done.length ? done.join(" and ")+" filled from "+c.name+"’s profile"+(done.board?" (snowboard: no DIN)":"")
     : done.board ? c.name+" is on the bench with a snowboard (no DIN). Add the model and riding style for edge angles."
