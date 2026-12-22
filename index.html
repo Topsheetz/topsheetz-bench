@@ -315,7 +315,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.20.0";
+const APP_VERSION = "1.21.0";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -898,6 +898,7 @@ function go(tab){
   $("title").textContent = TITLES[tab];
   if(tab==="customers"){ if(state.form) refreshServiceRecs(); else renderCustomers(); }
   if(tab==="summary") renderSummary();
+  if(tab==="weather" && state.wx) renderWx();
   if(tab==="data") renderData();
   scrollTop(state.scroll[tab]);
   queueUI();
@@ -970,8 +971,7 @@ function recFor(c){
   if(t.wax){ r.wax = t.wax.name; r.iron = t.wax.iron; src.wax = "wax tool"; }
   else if(c.style){
     const special = c.style==="slalom" || c.style==="superg";
-    let lo = null, hi = null;
-    if(special && state.wx && state.wx.days) Object.values(state.wx.days).forEach(o=>Object.values(o).forEach(p=>{ lo = lo==null?p.lo:Math.min(lo,p.lo); hi = hi==null?p.hi:Math.max(hi,p.hi); }));
+    const fr = special ? wxRange() : null, lo = fr ? fr.lo : null, hi = fr ? fr.hi : null;
     if(!special || lo!=null){ const w = waxAdvice({lo:lo==null?-5:lo, hi:hi==null?-5:hi, terrain:"groomed", disc:c.style}); r.wax = waxName(w); r.iron = w.iron; src.wax = special?"saved forecast":"profile"; }
   }
   return {r, src, g};
@@ -1613,7 +1613,7 @@ $("eGo").onclick = ()=>{
 };
 
 /* ===================== WAX ===================== */
-$("wFromWx").onclick = ()=>go("weather");
+$("wFromWx").onclick = ()=>{ if(applyWx()){ renderWx(); toast("Temps from "+wxRange().src); } else { go("weather"); toast("Pick a location to set the temperatures."); } };
 $("wGo").onclick = ()=>{
   const lo = num($("wLo").value), hi = num($("wHi").value), out = $("wOut");
   if(lo==null && hi==null){ out.innerHTML = '<div class="warn">Enter at least one temperature, or pull temps from the weather tool.</div>'; return; }
@@ -1636,20 +1636,47 @@ $("wGo").onclick = ()=>{
 const QUICK = [["Deep River",46.10,-77.49],["Petawawa",45.90,-77.28],["Pembroke",45.82,-77.11],["Calabogie",45.30,-76.72]];
 $("xQuick").innerHTML = QUICK.map((q,i)=>`<button data-quick="${i}">${q[0]}</button>`).join("");
 $("xFrom").value = $("xTo").value = today();
-function setTemps(lo,hi,src){ $("wLo").value = Math.round(lo*2)/2; $("wHi").value = Math.round(hi*2)/2; $("wSrc").textContent = "Temps from "+src; go("wax"); toast("Temps sent to the wax tool"); }
+// Puts temperatures in the wax calculator and works out the wax. auto = came from the app's own forecast.
+function fillTemps(lo,hi,src,auto){
+  $("wLo").value = Math.round(lo*2)/2; $("wHi").value = Math.round(hi*2)/2; $("wSrc").textContent = "Temps from "+src;
+  $("wGo").click(); state.ran.wxAuto = !!auto; queueUI();
+}
+function setTemps(lo,hi,src){ fillTemps(lo,hi,src,false); go("wax"); toast("Temps sent to the wax tool"); }
+// Coldest and warmest of the ticked day/night hours in the saved forecast. Nothing once its last day has passed.
+function wxRange(){
+  const w = state.wx; if(!w || !w.days || (w.to<w.from?w.from:w.to) < todayIso()) return null;
+  let lo=99, hi=-99;
+  Object.values(w.days).forEach(o=>[["day","xDay"],["night","xNight"]].forEach(([k,id])=>{ if($(id).checked && o[k]){ lo=Math.min(lo,o[k].lo); hi=Math.max(hi,o[k].hi); } }));
+  return lo<99 ? {lo, hi, src:w.place+" forecast, "+w.from+(w.to>w.from?" to "+w.to:"")} : null;
+}
+function applyWx(){ const r = wxRange(); if(r) fillTemps(r.lo, r.hi, r.src, true); return !!r; }
+["wLo","wHi"].forEach(id=>$(id).addEventListener("input", ()=>{ state.ran.wxAuto = false; $("wSrc").textContent = ""; }));
+let wxSeq = 0;
 async function forecast(p){
+  const seq = ++wxSeq;                          // a slow answer for an earlier pick must not replace a newer one
+  // Dates are remembered between visits; once they have passed, start again from today.
+  if(($("xTo").value||$("xFrom").value||"") < todayIso() || $("xFrom").value < todayIso()){ $("xFrom").value = todayIso(); if($("xTo").value < todayIso()) $("xTo").value = todayIso(); }
   const out = $("xOut"), a = $("xFrom").value||today(), b = $("xTo").value||a;
   out.innerHTML = '<div class="card"><p>Getting the forecast…</p></div>';
   try{
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,snowfall,rain,wind_speed_10m,weather_code&timezone=auto&start_date=${a}&end_date=${b<a?a:b}`;
     const res = await fetch(u), j = await res.json();
+    if(seq!==wxSeq) return;
     if(!res.ok || j.error) throw new Error(j.reason || "Forecast service refused the request.");
     state.wx = db.lastWx = {place:p.name, from:a, to:b, got:new Date().toLocaleString(), current:j.current, days:summarizeHourly(j.hourly)};
-    save(); renderWx();
+    save(); const set = applyWx(); renderWx();
+    toast(set ? "Wax set for "+p.name+": "+state.ticket.wax.name : "Tick day or night skiing to set the wax temperatures.");
   }catch(err){
-    out.innerHTML = `<div class="warn">Could not get a forecast: ${esc(navigator.onLine===false?"this device is offline.":err.message)} Forecasts reach about 16 days ahead. Enter temps by hand in the wax tool, or paste a forecast below.</div>`;
+    if(seq!==wxSeq) return;
+    out.innerHTML = `<div class="warn">Could not get a forecast, so the wax calculator was not changed: ${esc(navigator.onLine===false?"this device is offline.":err.message)} Forecasts reach about 16 days ahead. Enter temps by hand in the wax tool, or paste a forecast below.</div>`;
     if(state.wx) renderWx(true);
   }
+}
+// Says what the wax calculator is set to from this forecast.
+function wxWaxNote(){
+  const t = state.ticket.wax, r = wxRange();
+  if(!state.ran.wxAuto || !t || !r || $("wLo").value==="") return "";
+  return `<div class="note" style="margin-top:.7rem"><b>Wax calculator set:</b> ${esc($("wLo").value)}° to ${esc($("wHi").value)}°C · ${esc(styleName($("wDisc").value))} · ${esc(t.name)}, iron ${esc(t.iron)}°C. <button class="link" data-gowax>Open wax</button></div>`;
 }
 function renderWx(keep){
   const w = state.wx, out = $("xOut"); if(!w) return;
@@ -1659,17 +1686,13 @@ function renderWx(keep){
   const html = `<div class="card"><h2>${esc(w.place)}</h2>
     ${cur?`<div class="readout"><div class="dial"><b>${cur.temperature_2m}°C</b><small>Now · ${esc(WMO[cur.weather_code]||"")}</small></div><div class="dial"><b>${Math.round(cur.wind_speed_10m)}</b><small>Wind km/h</small></div></div>`:""}
     ${rows?`<div class="scroll"><table><tr><th>Date</th><th></th><th>Temp</th><th>Sky</th><th>Snow</th><th>Rain</th><th>Wind</th></tr>${rows}</table></div>
-    <div class="row" style="margin-top:.7rem"><button class="primary" id="xUse">Use these temps for wax</button></div>`
+    ${wxWaxNote()}`
     :'<p class="note">Tick day or night skiing to see that part of the forecast.</p>'}
     <p class="note">Fetched ${esc(w.got)} from Open-Meteo. Kept on this device for offline viewing.</p></div>`;
   if(keep) out.insertAdjacentHTML("beforeend", html); else out.innerHTML = html;
-  const b = $("xUse"); if(b) b.onclick = ()=>{
-    let lo=99, hi=-99;
-    Object.values(w.days).forEach(o=>["day","night"].forEach(k=>{ if((k==="day"?useD:useN) && o[k]){ lo=Math.min(lo,o[k].lo); hi=Math.max(hi,o[k].hi); } }));
-    if(lo<99) setTemps(lo,hi,w.place+" forecast, "+w.from+(w.to!==w.from?" to "+w.to:""));
-  };
+  out.querySelectorAll("[data-gowax]").forEach(b=>{ b.onclick = ()=>go("wax"); });
 }
-$("xDay").onchange = $("xNight").onchange = ()=>renderWx();
+$("xDay").onchange = $("xNight").onchange = ()=>{ if(state.ran.wxAuto) applyWx(); renderWx(); };
 $("xQuick").onclick = e=>{ const b=e.target.closest("[data-quick]"); if(!b) return; const q=QUICK[+b.dataset.quick]; $("xQ").value=q[0]; forecast({name:q[0],lat:q[1],lon:q[2]}); };
 $("xGo").onclick = async ()=>{
   const q = $("xQ").value.trim(), box = $("xPlaces"); if(!q) return toast("Enter a resort or town.");
@@ -1798,6 +1821,7 @@ document.querySelector("nav.tabs").addEventListener("click", e=>{ const b=e.targ
     if(state.ran.xparse && $("xText").value) $("xParse").click();
   }catch(e){}
   state.ticket = keepTicket;
+  if(state.wx) renderWx(); if(state.ran.wxAuto && wxRange()) $("wSrc").textContent = "Temps from "+wxRange().src;
   const fm = state.form;
   if(fm){
     const c = db.customers.find(x=>x.id===fm.cid);
