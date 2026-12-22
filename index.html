@@ -282,7 +282,7 @@ svg.edge{width:100%;max-width:340px;height:auto;display:block;margin:.3rem auto}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.18.1";
+const APP_VERSION = "1.18.2";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -1272,9 +1272,9 @@ $("v-customers").addEventListener("click", e=>{
     case "svc": return serviceForm(c,null);
     case "bench": {
       state.activeId = state.activeId===c.id?null:c.id; state.ticket = {}; chip(); renderCustomers();
-      if(state.activeId) benchToast(c, benchFill(c)); return;
+      if(state.activeId) benchToast(c, benchFill(c)); else { clearBench(); toast(c.name+" is off the bench. DIN, Edges and wax discipline cleared."); } return;
     }
-    case "del": if(confirm("Delete "+c.name+" and all their service history"+(Sync.on()?" from every synced device":" from this device")+"?")){ tomb("customers", c.id); db.customers = db.customers.filter(x=>x.id!==c.id); if(state.activeId===c.id) state.activeId=null; state.openId=null; save(); chip(); toast("Customer deleted"); renderCustomers(); } return;
+    case "del": if(confirm("Delete "+c.name+" and all their service history"+(Sync.on()?" from every synced device":" from this device")+"?")){ tomb("customers", c.id); db.customers = db.customers.filter(x=>x.id!==c.id); if(state.activeId===c.id){ state.activeId=null; clearBench(); } state.openId=null; save(); chip(); toast("Customer deleted"); renderCustomers(); } return;
   }
 });
 $("activeChip").onclick = ()=>{ if(state.form && state.form.cid===state.activeId) return go("customers"); state.form = null; svcCtx = null; state.openId = state.activeId; go("customers"); };
@@ -1338,20 +1338,34 @@ function fillDinFields(c){
   const s = c.skier||{}, lb = skLb(s), inch = skIn(s); $("dWu").value="lb";
   $("dW").value=lb||""; $("dHf").value=inch?Math.floor(inch/12):""; $("dHi").value=inch?Math.round((inch%12)*10)/10:"";
   $("dAge").value=s.age||""; $("dBsl").value=s.bsl||"";
-  if(s.type!=null && s.type!=="") $("dType").value = String(s.type);
-  if(c.binding){ $("dBind").value = c.binding; $("dBind").dispatchEvent(new Event("change")); } else { $("dBind").value = ""; $("dMin").value = ""; $("dMax").value = ""; }
+  $("dType").value = s.type!=null && s.type!=="" ? String(s.type) : "1";
+  $("dBind").value = c.binding||""; $("dMin").value = ""; $("dMax").value = ""; $("dBindType").textContent = "";
+  if(c.binding) $("dBind").dispatchEvent(new Event("change"));
+}
+// Empties the DIN and Edges tabs and the wax discipline, so nothing from the last customer is left behind.
+// Wax temperatures are snow conditions, not customer data, so they stay.
+function clearBench(){
+  ["dW","dHf","dHi","dAge","dBsl","dBind","dMin","dMax","eBrand","eModelPick","eModel"].forEach(id=>{ $(id).value = ""; });
+  ["dType","eStyle","wDisc"].forEach(id=>{ const el = $(id), i = [...el.options].findIndex(o=>o.defaultSelected); el.selectedIndex = i<0 ? 0 : i; });
+  $("dBindType").textContent = ""; $("dOut").innerHTML = ""; $("eOut").innerHTML = ""; $("wOut").innerHTML = "";
+  state.ran.din = state.ran.edges = state.ran.wax = false;
+  delete state.ticket.din; delete state.ticket.edge;
+  saveUI();
 }
 // Put a customer's profile into the DIN and Edges tabs and calculate, so both are ready without retyping.
 function benchFill(c){
   const s = c.skier||{}, done = [];
-  delete state.ticket.din; delete state.ticket.edge;
+  clearBench();
   if((c.kind||gearKind(c))==="board"){
     $("dOut").innerHTML = `<div class="card"><h2>Snowboard selected</h2><p>${esc(c.name)}’s selected gear is a snowboard, so there is no DIN setting.</p>${boardText(c)?`<p class="note">Saved setup: ${esc(boardText(c))}</p>`:""}</div>`;
     done.board = true;
   }
   else if(skLb(s) && s.bsl && s.type!=null && s.type!==""){ fillDinFields(c); $("dGo").click(); if(state.ticket.din){ state.ticket.din.src = "profile"; done.push("DIN"); } }
+  else fillDinFields(c);                       // incomplete profile: show what is on file, leave the rest blank, no setting
+  if(c.gear) setGear("eBrand","eModelPick","eModel",c.gear);
   if(c.gear && c.style){ setGear("eBrand","eModelPick","eModel",c.gear); $("eStyle").value = c.style; $("eGo").click(); if(state.ticket.edge){ state.ticket.edge.src = "profile"; done.push("edge angles"); } }
   if(c.style) $("wDisc").value = c.style;
+  saveUI();
   return done;
 }
 function benchToast(c, done){
@@ -1361,7 +1375,7 @@ function benchToast(c, done){
 }
 $("dLoad").onclick = ()=>{
   const c = active(); if(!c) return toast("No customer on the bench. Pick one in Customers.");
-  fillDinFields(c); toast("Filled from "+c.name);
+  $("dOut").innerHTML = ""; state.ran.din = false; delete state.ticket.din; fillDinFields(c); toast("Filled from "+c.name);
 };
 $("dGo").onclick = ()=>{
   const w = num($("dW").value), h = (num($("dHf").value)||0)*12 + (num($("dHi").value)||0), isLb = $("dWu").value==="lb";
@@ -1412,8 +1426,9 @@ function edgeSvg(base, side){
 }
 $("eLoad").onclick = ()=>{
   const c = active(); if(!c) return toast("No customer on the bench. Pick one in Customers.");
-  if(!c.gear && !c.style) return toast(c.name+" has no gear or riding style saved. Add them with Edit details.");
-  if(c.gear) setGear("eBrand","eModelPick","eModel",c.gear); if(c.style) $("eStyle").value = c.style; toast("Filled from "+c.name);
+  $("eOut").innerHTML = ""; state.ran.edges = false; delete state.ticket.edge;
+  setGear("eBrand","eModelPick","eModel",c.gear||""); $("eStyle").value = c.style||"groomed";
+  toast(c.gear||c.style ? "Filled from "+c.name : c.name+" has no gear or riding style saved. Add them with Edit details.");
 };
 $("wLoad").onclick = ()=>{
   const c = active(); if(!c) return toast("No customer on the bench. Pick one in Customers.");
@@ -1613,7 +1628,7 @@ function renderData(){
       save(); renderData(); toast(u+" orders linked, "+a+" new customers");
     } else toast("That file does not look like a Shopify customer or order export.");
   });
-  $("zWipe").onclick = ()=>{ if(confirm("Erase every customer and service record on this device? Save a transfer file first if you need a copy."+(Sync.on()?" Google sync will be turned off here; the copy in Google Drive is kept.":""))){ Sync.off(); db.customers=[]; db.tomb={}; state.activeId=state.openId=null; save(); chip(); renderData(); toast("Records erased"); } };
+  $("zWipe").onclick = ()=>{ if(confirm("Erase every customer and service record on this device? Save a transfer file first if you need a copy."+(Sync.on()?" Google sync will be turned off here; the copy in Google Drive is kept.":""))){ Sync.off(); db.customers=[]; db.tomb={}; state.activeId=state.openId=null; clearBench(); save(); chip(); renderData(); toast("Records erased"); } };
 }
 
 /* ===================== START ===================== */
