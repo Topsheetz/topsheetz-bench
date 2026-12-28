@@ -219,7 +219,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
     <div class="grid">
       <label><span>Weight</span><div class="row" style="flex-wrap:nowrap"><input id="dW" type="number" inputmode="decimal" min="0"><select id="dWu" style="width:auto"><option>lb</option><option>kg</option></select></div></label>
       <label><span>Height (ft and in)</span><div class="row" style="flex-wrap:nowrap"><input id="dHf" type="number" inputmode="numeric" min="0" max="8" placeholder="ft" aria-label="Height, feet"><input id="dHi" type="number" inputmode="decimal" min="0" max="11.9" placeholder="in" aria-label="Height, inches"></div></label>
-      <label><span>Age</span><input id="dAge" type="number" inputmode="numeric" min="0"></label>
+      <label><span>Age (required)</span><input id="dAge" type="number" inputmode="numeric" min="1"></label>
       <label><span>Boot sole length (mm, on the boot heel)</span><input id="dBsl" type="number" inputmode="numeric" min="0"></label>
       <label style="grid-column:1/-1"><span>How they ski</span><select id="dType"></select></label>
       <label style="grid-column:1/-1"><span>Binding (type to search by brand)</span><input id="dBind" placeholder="e.g. Marker Griffon 13" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="combo" id="dBindList" hidden></div></label>
@@ -317,7 +317,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.22.0";
+const APP_VERSION = "1.22.1";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -350,6 +350,9 @@ function dinCalc(inp){
   const lb = inp.weightLb!=null, w = Math.round(lb?inp.weightLb:inp.weightKg), h = Math.round(inp.heightIn||0), notes = [];
   if(!(w>=(lb?22:10))) return {error:"Weight is below the chart (under 22 lb / 10 kg). Follow the binding maker’s junior guidance."};
   if(!(inp.bsl>=150)) return {error:"Enter the boot sole length in millimetres. It is moulded into the boot heel or sole."};
+  // Without an age the 9-and-under / 50-and-over correction would be skipped unnoticed, so no setting is given.
+  const age = Math.floor(inp.age||0);
+  if(!(age>=1)) return {error:"Enter the skier’s age. Skiers 9 and under or 50 and over need a lower setting."};
   let wi = (lb?WLB_MAX:W_MAX).findIndex(m=>w<=m);
   let idx = wi;
   if(h>0){
@@ -362,7 +365,7 @@ function dinCalc(inp){
     let t = inp.type;
     if(t===-1 && wi<=1){ t = 0; notes.push("Type I− is not used at 38 lb (17 kg) or less; treated as Type I."); }
     idx += t;
-    if(inp.age>0 && (inp.age<=9 || inp.age>=50)){ idx -= 1; notes.push("Age "+inp.age+": moved up one line (lower setting)."); }
+    if(age<=9 || age>=50){ idx -= 1; notes.push("Age "+age+": moved up one line (lower setting)."); }
   }
   let over = false;
   if(idx<0) idx = 0;
@@ -1035,7 +1038,7 @@ function recFor(c){
   else if(t.din && t.din.din!=null){ r.din = t.din.din; src.din = t.din.src||"DIN tool"; g.binding = t.din.binding; }
   else {
     const lb = skLb(sk), h = skIn(sk);
-    if(lb && sk.bsl && sk.type!=null && sk.type!==""){ const d = dinCalc({weightLb:lb, heightIn:h||0, age:sk.age||0, bsl:sk.bsl, type:+sk.type}); if(!d.error){ r.din = d.din; src.din = "profile"; } }
+    if(lb && sk.age && sk.bsl && sk.type!=null && sk.type!==""){ const d = dinCalc({weightLb:lb, heightIn:h||0, age:sk.age||0, bsl:sk.bsl, type:+sk.type}); if(!d.error){ r.din = d.din; src.din = "profile"; } }
   }
   if(!g.binding && c.binding) g.binding = c.binding;
   if(t.edge){ r.base = t.edge.recBase; r.side = t.edge.recSide; src.edge = t.edge.src||"edge tool"; g.equipment = t.edge.label; }
@@ -1251,7 +1254,7 @@ function customerForm(c, rows){
     const lb = num($("fW").value), h = (num($("fHf").value)||0)*12 + (num($("fHi").value)||0), bsl = num($("fBsl").value), ty = $("fType").value;
     const rowsNow = readRows(), skiRows = rowsNow.filter(g=>g.kind!=="board"), first = skiRows[0]||{}, bindTxt = (first.binding||"").toLowerCase();
     let din = "", edge = "", need = [];
-    if(!lb) need.push("weight"); if(!bsl) need.push("boot sole length"); if(ty==="") need.push("how they ski");
+    if(!lb) need.push("weight"); if(!num($("fAge").value)) need.push("age"); if(!bsl) need.push("boot sole length"); if(ty==="") need.push("how they ski");
     if(!need.length){
       const d = dinCalc({weightLb:lb, heightIn:h, age:num($("fAge").value)||0, bsl, type:+ty});
       if(d.error) din = `<div class="warn">${esc(d.error)}</div>`;
@@ -1518,7 +1521,7 @@ function benchFill(c){
     $("dOut").innerHTML = `<div class="card"><h2>Snowboard selected</h2><p>${esc(c.name)}’s selected gear is a snowboard, so there is no DIN setting.</p>${boardText(c)?`<p class="note">Saved setup: ${esc(boardText(c))}</p>`:""}</div>`;
     done.board = true;
   }
-  else if(skLb(s) && s.bsl && s.type!=null && s.type!==""){ fillDinFields(c); $("dGo").click(); if(state.ticket.din){ state.ticket.din.src = "profile"; done.push("DIN"); } }
+  else if(skLb(s) && s.age && s.bsl && s.type!=null && s.type!==""){ fillDinFields(c); $("dGo").click(); if(state.ticket.din){ state.ticket.din.src = "profile"; done.push("DIN"); } }
   else fillDinFields(c);                       // incomplete profile: show what is on file, leave the rest blank, no setting
   if(c.gear) setGear("eBrand","eModelPick","eModel",c.gear);
   if(c.gear && c.style){ setGear("eBrand","eModelPick","eModel",c.gear); $("eStyle").value = c.style; $("eGo").click(); if(state.ticket.edge){ state.ticket.edge.src = "profile"; done.push("edge angles"); } }
@@ -1560,7 +1563,7 @@ function renderSummary(){
       : guess ? note("Used the default skier type, "+typeName(type)+". Confirm with the customer",true)
       : note([typeName(type), bsl?bsl+" mm sole":"", g.binding].filter(Boolean).join(" · ")));
   } else {
-    const need = [!skLb(sk)&&"weight",!sk.bsl&&"boot sole length",blank(sk.type)&&"how they ski"].filter(Boolean);
+    const need = [!skLb(sk)&&"weight",!sk.age&&"age",!sk.bsl&&"boot sole length",blank(sk.type)&&"how they ski"].filter(Boolean);
     const err = need.length ? "" : dinCalc({weightLb:skLb(sk), heightIn:skIn(sk)||0, age:sk.age||0, bsl:sk.bsl, type:+sk.type}).error;
     din = card("din","DIN", val("–","Toe")+val("–","Heel"), err ? note(err,true) : note("Needs: "+need.join(", ")));
   }
@@ -1583,7 +1586,7 @@ $("v-summary").addEventListener("click", e=>{ const b = e.target.closest("[data-
   go(to); if(to==="customers") return;
   scrollTop(0);
   // Land on the first input that is still empty, so a gap can be filled straight away.
-  const c = active(), sk = (c&&c.skier)||{}, first = {din:["dW","dBsl"], edges:["eBrand","eModelPick"], wax:c && (c.style==="slalom"||c.style==="superg") && !state.ticket.wax ? ["wLo","wHi"] : []}[to]||[];
+  const c = active(), sk = (c&&c.skier)||{}, first = {din:["dW","dAge","dBsl"], edges:["eBrand","eModelPick"], wax:c && (c.style==="slalom"||c.style==="superg") && !state.ticket.wax ? ["wLo","wHi"] : []}[to]||[];
   let id = first.find(i=>!$(i).value.trim());
   if(!id && to==="din" && blank(sk.type) && !state.ran.tType) id = "dType";
   if(!id && to==="edges" && !(c&&c.style) && !state.ran.tStyle) id = "eStyle";
@@ -1594,7 +1597,7 @@ $("v-summary").addEventListener("keydown", e=>{ if((e.key==="Enter"||e.key===" "
 function benchToast(c, done){
   toast(done.length ? done.join(" and ")+" filled from "+c.name+"’s profile"+(done.board?" (snowboard: no DIN)":"")
     : done.board ? c.name+" is on the bench with a snowboard (no DIN). Add the model and riding style for edge angles."
-    : c.name+" is on the bench. Add weight, sole length, how they ski, gear and riding style to fill settings automatically.");
+    : c.name+" is on the bench. Add weight, age, sole length, how they ski, gear and riding style to fill settings automatically.");
 }
 $("dLoad").onclick = ()=>{
   const c = active(); if(!c) return toast("No customer on the bench. Pick one in Customers.");
@@ -1905,7 +1908,7 @@ Object.keys(RESULT).forEach(k=>{ const R = RESULT[k];
     if(state.ran.wax && ($("wLo").value||$("wHi").value)) $("wGo").click();
     if(state.ran.xparse && $("xText").value) $("xParse").click();
   }catch(e){}
-  state.ticket = keepTicket;
+  state.ticket = keepTicket; if(!num($("dAge").value)) delete state.ticket.din;      // saved before age was required
   if(state.wx) renderWx(); if(state.ran.wxAuto && wxRange()) $("wSrc").textContent = "Temps from "+wxRange().src;
   const fm = state.form;
   if(fm){
