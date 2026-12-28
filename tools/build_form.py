@@ -39,10 +39,11 @@ def top(p,auto):
     p.cell(3,8,'TopSheetz Mobile Ski Tuning · topsheetz.ca',box=False); p.cell(9,10,'Keep until at least',True,SAGE); p.cell(11,12,'{{keep}}',nf=DT); p.nxt(16)
     auto['banner']=[p.r,78,18]; p.cell(3,12,'{{banner}}',True,WARM,'7A3E12'); p.nxt(18)
     p.head('1. Shop, customer and dates')
-    p.pairs([(1,2,'Shop address',3,8,'{{addr}}'),(9,10,'Date work done',11,12,'{{wdate}}',DT)])
-    p.pairs([(1,2,'Shop phone',3,4,'{{sphone}}'),(5,6,'Work done at',7,8,'{{place}}'),(9,10,'Date received',11,12,'{{rdate}}',DT)])
-    p.pairs([(1,2,'Customer',3,8,'{{cust}}'),(9,10,'Shopify order',11,12,'{{order}}')])
-    p.pairs([(1,2,'Address',3,8,'{{caddr}}'),(9,10,'Phone',11,12,'{{cphone}}')])
+    p.pairs([(1,2,'Tune location',3,8,'{{place}}'),(9,10,'Date work done',11,12,'{{wdate}}',DT)])
+    p.pairs([(1,2,'Shop address',3,8,'{{addr}}'),(9,10,'Date received',11,12,'{{rdate}}',DT)])
+    p.pairs([(1,2,'Shop phone',3,4,'{{sphone}}'),(5,6,'Shop email',7,8,'{{email}}'),(9,10,'Shopify order',11,12,'{{order}}')])
+    p.pairs([(1,2,'Customer',3,8,'{{cust}}'),(9,10,'Phone',11,12,'{{cphone}}')])
+    p.pairs([(1,2,'Address',3,12,'{{caddr}}')])
 def work(p,n,auto):
     p.head(f'{n}. Work performed'); p.cell(1,12,'{{work}}'); p.nxt(28)
     C=[(1,2),(3,4),(5,6),(7,9),(10,12)]
@@ -70,7 +71,7 @@ def full():
     p.head('5. Boot and binding inspection')
     chk=re.findall(r'"([^"]+)"',re.search(r'const INSPECT = \[(.*?)\];',s,re.S).group(1)); assert len(chk)==8
     for i in range(0,8,2):
-        for k,(a,b,c) in enumerate([(1,5,6),(7,11,12)]): p.cell(a,b,chk[i+k]); p.cell(c,c,'{{i%d}}'%(i+k),True,al='center')
+        for k,(a,b,c) in enumerate([(1,5,6),(7,11,12)]): p.cell(a,b,chk[i+k]); p.cell(c,c,'{{i%d}}'%(i+k),True,al='center',size=8)
         p.nxt(14)
     p.head('6. Release settings'); C=[(1,2),(3,4),(5,6),(7,8),(9,10),(11,12)]
     p.row([(*c,t) for c,t in zip(C,['Skier code','Initial setting (chart)','Final: left toe','Final: left heel','Final: right toe','Final: right heel'])],24,b=True,fill=SAGE,al='center')
@@ -82,11 +83,11 @@ def full():
         p.cell(1,4,lab)
         for k in range(3): p.cell(5+k,5+k,'{{t%d%d}}'%(i,k),al='center')
         p.cell(8,8,'{{h%d}}'%i,True,al='center'); p.cell(9,9,'{{lo%d}}'%i,al='center'); p.cell(10,10,'{{hi%d}}'%i,al='center'); p.cell(11,12,'{{p%d}}'%i,True,al='center'); p.nxt(14)
-    p.cell(1,10,'Overall result: the skis may only be returned as “release tested” when this says PASS',True,SAGE); p.cell(11,12,'{{overall}}',True,al='center',size=10); ov=p.r; p.nxt(16)
+    p.cell(1,10,'Overall release test result (skis may only be returned as “release tested” when this says PASS)',True,SAGE); p.cell(11,12,'{{overall}}',True,al='center',size=10); ov=p.r; p.nxt(16)
     p.pairs([(1,2,'Test device',3,6,'{{device}}'),(7,9,'Last calibrated',10,12,'{{cal}}',DT)])
     auto['notes']=[p.r,95,26]; p.cell(1,2,'Notes',True,SAGE); p.cell(3,12,'{{notes}}'); p.nxt(26)
     cert(p,8,auto); ws.print_area=f'A1:L{p.r-1}'
-    for v,fc,bg in [('PASS','1E5B3A','DDEFE3'),('FAIL','8E1F1F','F6D9D6'),('NOT CLEARED','8E1F1F','F6D9D6'),('NOT TESTED','7A3E12','F3DCC4')]:
+    for v,fc,bg in [('PASS','1E5B3A','DDEFE3'),('FAIL','8E1F1F','F6D9D6'),('VOID','8E1F1F','F6D9D6'),('INCOMPLETE','7A3E12','F3DCC4'),('NOT DONE','7A3E12','F3DCC4')]:
         ws.conditional_formatting.add(f'K{t0}:L{ov}',CellIsRule(operator='equal',formula=[f'"{v}"'],font=Font(color=fc,bold=True),fill=PatternFill('solid',bgColor=bg)))
     w=wb.create_sheet('Customer agreement'); q=P(w,10.5); page(w,'Page 2 of 2')
     q.cell(1,8,'Customer agreement',True,size=18,box=False,col=G); q.cell(9,10,'Record no.',True,SAGE); q.cell(11,12,'{{no}}'); q.nxt(26)
