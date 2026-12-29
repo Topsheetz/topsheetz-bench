@@ -168,11 +168,16 @@ th,td{text-align:left;padding:.4rem .5rem;border-top:1px solid var(--line);verti
 th{font-weight:600;color:var(--muted);border-top:0}
 .scroll{overflow-x:auto}
 nav.tabs{flex:none;z-index:6;background:var(--forest);border-top:1px solid rgba(0,0,0,.2);
-  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px)}
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px)}
 nav.tabs{box-shadow:0 -4px 12px var(--drop)}
 nav.tabs button,nav.tabs button:active{border:0;border-radius:0;background:none;box-shadow:none;transform:none;min-height:64px;padding:.35rem .1rem;font-size:.74rem;font-weight:500;
   color:var(--ivory);display:flex;flex-direction:column;align-items:center;gap:.15rem}
 nav.tabs button:active{background:rgba(255,255,255,.08)}
+nav.tabs button{position:relative;min-width:0}
+nav.tabs i{position:absolute;top:4px;left:50%;margin-left:6px;min-width:18px;height:18px;border-radius:9px;padding:0 4px;background:#B3261E;color:#fff;font:700 .68rem/18px Arial,sans-serif;text-align:center}
+nav.tabs i[hidden]{display:none}
+.pad{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none}
+.ink{display:block;width:220px;max-width:100%;background:#fff;border:1px solid var(--line);border-radius:6px}.ink path{fill:none;stroke:#0E1B2E;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 /* the open tab sits pressed in */
 nav.tabs button[aria-current=page]{color:var(--rust-light);font-weight:700;background:rgba(0,0,0,.18);
@@ -208,8 +213,8 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
 @container (min-width:600px){#v-summary .sumgrid{grid-template-rows:minmax(0,1fr);grid-template-columns:repeat(3,minmax(0,1fr))}#v-summary .sumvals b{font-size:min(16cqh,5cqw)}#v-summary .sumvals b.txt{font-size:min(9cqh,2.9cqw)}#v-summary .three b{font-size:min(12cqh,3.8cqw)}#v-summary .three b.txt{font-size:min(8cqh,2.5cqw)}}
 @container (min-width:600px) and (min-height:560px){#v-summary .sumgrid{grid-template-rows:repeat(3,minmax(0,1fr));grid-template-columns:minmax(0,1fr)}}
 @container (max-height:430px) and (max-width:599px){#v-summary .sumtop b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#v-summary .sumtop div{-webkit-line-clamp:1}#v-summary .sumgrid,#v-summary{gap:.35rem}#v-summary .sumnote{font-size:.7rem;line-height:1.15}#v-summary .sumvals small{font-size:.68rem;line-height:1.1}#v-summary .sumcard{padding-top:.2rem;padding-bottom:.2rem;gap:0}#v-summary .sumvals b{font-size:1.3rem}#v-summary .sumvals b.txt{font-size:1rem}}
-@media (max-width:400px){nav.tabs button,nav.tabs button:active{font-size:.66rem}}
-@media (max-width:345px){nav.tabs button,nav.tabs button:active{font-size:.58rem}}
+@media (max-width:460px){nav.tabs button,nav.tabs button:active{font-size:.6rem}}
+@media (max-width:345px){nav.tabs button,nav.tabs button:active{font-size:.54rem}}
 /* Phone keyboard open: give the screen to the form, bring the menu back when it closes. */
 @media (max-height:460px){nav.tabs{display:none}#toast{bottom:1rem}}
 </style>
@@ -315,6 +320,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
 </section>
 
 <!-- DATA -->
+<section id="v-forms" hidden></section>
 <section id="v-data" hidden></section>
 </main>
 
@@ -325,6 +331,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
   <button data-tab="edges"><svg viewBox="0 0 24 24"><path d="M4 20V6l14 14z"/><path d="M4 14a6 6 0 0 1 4 6"/></svg>Edges</button>
   <button data-tab="wax"><svg viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>Wax</button>
   <button data-tab="weather"><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1A4.5 4.5 0 0 1 17 18z"/><path d="M9 21v.01M13 21v.01M17 21v.01"/></svg>Weather</button>
+  <button data-tab="forms"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h3"/></svg>Forms</button>
 </nav>
 <div id="toast" role="status"></div>
 <dialog id="keepDlg"></dialog>
@@ -336,7 +343,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.25.1";
+const APP_VERSION = "1.26.0";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -747,14 +754,51 @@ function shopMatch(list, c){
   const L = list.filter(x=>x.email && x.email.toLowerCase()===c.email.toLowerCase());
   return L.length===1 && !(c.shopifyId && L[0].shopifyId) ? L[0] : null;
 }
+/* Forms filled in by customers. Everything in a form comes from outside the shop, so each one is rebuilt here from
+   known fields only, with length and range limits, before it is stored or shown. */
+function normForm(r){
+  if(!r || typeof r!=="object") return null;
+  const S = (v,n)=> typeof v==="string"||typeof v==="number" ? String(v).replace(/[\u0000-\u001f\u007f]+/g," ").trim().slice(0,n||120) : "";
+  const N = (v,lo,hi)=>{ const n = typeof v==="number"||typeof v==="string" ? parseFloat(v) : NaN; return n>=lo && n<=hi ? Math.round(n*10)/10 : null; };
+  const ink = v=> typeof v==="string" && v.length<=20000 && /^M[\d. LM]+$/.test(v) ? v : "";
+  const O = v=> v && typeof v==="object" ? v : {};
+  const id = S(r.id,80); if(!/^[\w.-]{6,80}$/.test(id) || !Array.isArray(r.sets) || !r.sets.length) return null;
+  const at = N(r.at,1.5e12,4e12), rv = O(r.review), links = {};
+  const sets = r.sets.slice(0,10).map(s=>{ s = O(s); const k = O(s.skier), b = O(s.boots), g = O(s.gear), a = O(s.sign);
+    return {service:["din","fit","unsure","none"].includes(s.service)?s.service:"unsure", board:s.board===true,
+      skier:{name:S(k.name,80), age:N(k.age,1,110), weightLb:N(k.weightLb,20,450), heightIn:N(k.heightIn,24,90), type:[0,1,2].includes(k.type)?k.type:null},
+      boots:{brand:S(b.brand,40), model:S(b.model,60), size:S(b.size,20), bsl:N(b.bsl,180,400), sole:S(b.sole,60)},
+      gear:{brand:S(g.brand,40), model:S(g.model,80), length:S(g.length,20), binding:S(g.binding,80)},
+      damage:S(s.damage,500), reason:S(s.reason,300),
+      sign:{agree:a.agree===true, name:S(a.name,80), init1:S(a.init1,6), init2:S(a.init2,6), ink:ink(a.ink), guardian:S(a.guardian,80), gink:ink(a.gink)}}; });
+  Object.entries(O(rv.links)).forEach(([i,c])=>{ if(/^\d$/.test(i) && S(c,90)) links[i] = S(c,90); });
+  return {id, at:at||Date.now(), order:S(r.order,30), wording:S(r.wording,30), test:r.test===true, name:S(r.name,80), phone:S(r.phone,30), email:S(r.email,120).toLowerCase(), address:S(r.address,200), sets,
+    updatedAt:N(r.updatedAt,0,4e12)||0, ...(rv.at ? {review:{at:N(rv.at,0,4e12)||0, saved:rv.saved===true, links}} : {})};
+}
+// What still has to be settled in person before this set's bindings can be worked on.
+function formGaps(s){
+  if(s.board || s.service==="none") return [];
+  const k = s.skier, g = [];
+  if(s.service==="unsure") g.push("which service they want"); if(!k.name) g.push("skier’s name"); if(!k.age) g.push("age"); if(!k.weightLb) g.push("weight"); if(!k.heightIn) g.push("height"); if(k.type==null) g.push("skier type");
+  if(!s.boots.bsl) g.push("boot sole length"); if(!s.gear.binding) g.push("binding model");
+  return g;
+}
+function formUnsigned(s){   // "" when the set is fully signed
+  if(s.board || s.service==="none") return ""; const a = s.sign, m = [];
+  if(!a.agree) m.push("agreement tick"); if(!a.init1 || !a.init2) m.push("initials"); if(!a.name || !a.ink) m.push("skier’s signature");
+  if(!s.skier.age || s.skier.age<18){ if(!a.guardian || !a.gink) m.push(s.skier.age ? "parent or guardian signature" : "parent or guardian signature, if under 18"); }
+  return m.join(", ");
+}
 function mergeDb(db, inc){
   let added = 0, updated = 0;
   // deletions travel as tombstones {id: time deleted}
-  db.tomb = db.tomb||{}; db.tomb.customers = db.tomb.customers||{}; db.tomb.services = db.tomb.services||{};
+  db.tomb = db.tomb||{}; db.tomb.customers = db.tomb.customers||{}; db.tomb.services = db.tomb.services||{}; db.tomb.forms = db.tomb.forms||{};
   const it = inc.tomb||{};
-  ["customers","services"].forEach(k=>Object.entries(it[k]||{}).forEach(([id,t])=>{ if(!db.tomb[k][id] || t>db.tomb[k][id]) db.tomb[k][id] = t; }));
+  ["customers","services","forms"].forEach(k=>Object.entries(it[k]||{}).forEach(([id,t])=>{ if(!db.tomb[k][id] || t>db.tomb[k][id]) db.tomb[k][id] = t; }));
   if(inc.shop && (!db.shop || (inc.shop.updatedAt||0)>(db.shop.updatedAt||0))) db.shop = inc.shop;
   (inc.techs||[]).forEach(t=>{ db.techs = db.techs||[]; const i = db.techs.findIndex(x=>x.id===t.id); if(i<0) db.techs.push(t); else if((t.updatedAt||0)>(db.techs[i].updatedAt||0)) db.techs[i] = t; });
+  (Array.isArray(inc.forms)?inc.forms:[]).forEach(r=>{ const f = normForm(r); if(!f) return; db.forms = db.forms||[]; const i = db.forms.findIndex(x=>x.id===f.id); if(i<0) db.forms.push(f); else if(f.updatedAt>(db.forms[i].updatedAt||0)) db.forms[i] = f; });
+  if(db.forms) db.forms = db.forms.filter(f=>!db.tomb.forms[f.id]);
   (inc.customers||[]).forEach(c=>{
     if(db.tomb.customers[c.id]) return;
     let cur = db.customers.find(x=>x.id===c.id) || samePerson(db.customers.filter(x=>!(inc.customers||[]).some(y=>y.id===x.id)), c);
@@ -879,10 +923,10 @@ var Sync = {
         }
         else if(r) throw new Error("Google Drive replied "+r.status+".");
       }
-      const sig = ()=>JSON.stringify([db.customers.map(c=>[c.id,c.updatedAt||0,(c.services||[]).map(s=>s.updatedAt||0),c.orders||[]]), db.shop, db.techs]);
+      const sig = ()=>JSON.stringify([db.customers.map(c=>[c.id,c.updatedAt||0,(c.services||[]).map(s=>s.updatedAt||0),c.orders||[]]), db.shop, db.techs, (db.forms||[]).map(f=>[f.id,f.updatedAt])]);
       const before = sig();
       if(remote && remote.app==="topsheetz-bench") mergeDb(db, remote);
-      const body = JSON.stringify({app:"topsheetz-bench", v:1, synced:new Date().toISOString(), customers:db.customers, tomb:db.tomb||{}, shop:db.shop, techs:db.techs});
+      const body = JSON.stringify({app:"topsheetz-bench", v:1, synced:new Date().toISOString(), customers:db.customers, tomb:db.tomb||{}, shop:db.shop, techs:db.techs, forms:db.forms||[]});
       let w;
       if(id) w = await this.api("https://www.googleapis.com/upload/drive/v3/files/"+id+"?uploadType=media", {method:"PATCH", headers:{"Content-Type":"application/json"}, body});
       else {
@@ -894,7 +938,7 @@ var Sync = {
       if(!w.ok) throw new Error("Google Drive replied "+w.status+".");
       Object.assign(this.info, {enabled:true, fileId:id, last:Date.now()}); this.persist();
       Store.save(db);
-      if(before!==sig()){ chip(); if(state.tab==="customers" && !state.form) renderCustomers(); if(state.tab==="summary") renderSummary(); if(state.tab==="data" && !$("v-data").contains(document.activeElement)) renderData(); }
+      if(before!==sig()){ chip(); formBadge(); if(state.tab==="forms" && !$("v-forms").contains(document.activeElement)) renderForms(); if(state.tab==="customers" && !state.form) renderCustomers(); if(state.tab==="summary") renderSummary(); if(state.tab==="data" && !$("v-data").contains(document.activeElement)) renderData(); }
       this.set("ok");
     }catch(e){ this.set(e.message==="signin"?"signin":"error", e.message==="signin"?"":e.message); if(interactive && e.message!=="signin") toast("Sync failed: "+e.message); }
     finally{ this.busy = false; if(this.again){ this.again = false; this.queue(); } }
@@ -920,7 +964,7 @@ function paintSync(){
 const UIKEY = "topsheetz_bench_ui_v1";
 let ui = {}; try{ ui = JSON.parse(localStorage.getItem(UIKEY)||"{}")||{}; }catch(e){ ui = {}; }
 const hasCust = id=> !!(id && db.customers.some(c=>c.id===id));
-const state = {tab:["customers","summary","din","edges","wax","weather","data"].includes(ui.tab)?ui.tab:"customers",
+const state = {tab:["customers","summary","din","edges","wax","weather","forms","data"].includes(ui.tab)?ui.tab:"customers",
   activeId:hasCust(ui.activeId)?ui.activeId:null, openId:hasCust(ui.openId)?ui.openId:null,
   ticket:ui.ticket||{}, ran:ui.ran||{}, form:(ui.form && (ui.form.type==="cust" && !ui.form.cid || hasCust(ui.form.cid)))?ui.form:null,
   scroll:{}, wx:db.lastWx||null};
@@ -952,16 +996,17 @@ const skLb = s=> s.weightLb!=null ? s.weightLb : (s.weightKg ? Math.round(s.weig
 const skIn = s=> s.heightIn!=null ? s.heightIn : (s.heightCm ? Math.round(s.heightCm/2.54) : null);
 const ftIn = n=> n ? Math.floor(n/12)+"′"+Math.round((n%12)*10)/10+"″" : "";
 const active = ()=>db.customers.find(c=>c.id===state.activeId)||null;
-const TITLES = {customers:"Customers", summary:"Summary", din:"Binding DIN", edges:"Edge angles", wax:"Wax", weather:"Weather", data:"Data"};
+const TITLES = {customers:"Customers", summary:"Summary", din:"Binding DIN", edges:"Edge angles", wax:"Wax", weather:"Weather", forms:"Forms", data:"Data"};
 function go(tab){
   if(state.tab!==tab) state.scroll[state.tab] = MAIN.scrollTop;
   state.tab = tab; MAIN.classList.toggle("fit", tab==="summary");
-  ["customers","summary","din","edges","wax","weather","data"].forEach(t=>$("v-"+t).hidden = t!==tab);
+  ["customers","summary","din","edges","wax","weather","forms","data"].forEach(t=>$("v-"+t).hidden = t!==tab);
   document.querySelectorAll("nav.tabs button").forEach(b=> b.dataset.tab===tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   $("title").textContent = TITLES[tab];
   if(tab==="customers"){ if(state.form) refreshServiceRecs(); else renderCustomers(); }
   if(tab==="summary") renderSummary();
   if(tab==="weather" && state.wx) renderWx();
+  if(tab==="forms") renderForms();
   if(tab==="data") renderData();
   scrollTop(state.scroll[tab]);
   queueUI();
@@ -1151,7 +1196,7 @@ function renderCustomer(el,c){
       return `<label style="margin-top:.6rem"><span>Gear for this service</span><select id="cGear">${L.map((g,i)=>`<option value="${i}" ${i===sel?"selected":""}>${esc(gearLabel(g))}</option>`).join("")}</select></label>
         ${L[sel].binding?`<p class="note">Binding: ${esc(L[sel].binding)}</p>`:""}${extra(L[sel])}`; })()}
     <button class="${c.id===state.activeId?"":"primary"}" data-act="bench" style="width:100%;margin:.6rem 0">${c.id===state.activeId?"Take off the bench":"Put on the bench"}</button>
-    <div class="row"><button data-act="edit">Edit details</button><button class="danger" data-act="del">Delete customer</button></div>
+    <div class="row"><button data-act="edit">Edit details</button><button data-act="drop">Print drop-off form</button><button class="danger" data-act="del">Delete customer</button></div>
   </div>
   <div class="card">
     <h2>Last settings used</h2>
@@ -1184,6 +1229,7 @@ function renderCustomer(el,c){
     <p class="note">Amber values differ from what the app recommended.</p>`
     :'<p class="note">Nothing logged yet. Run the DIN, edge or wax tools with this customer on the bench, then log the service to keep recommended and actual side by side.</p>'}
   </div>
+  ${custForms(c)}
   <div class="card">
     <h2>Shopify orders</h2>
     ${(c.orders||[]).length?`<ul class="clean">${c.orders.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(o=>`<li><a class="olink" href="${esc(orderUrl(o))}" target="_blank" rel="noopener"><b>${esc(o.name)}</b> ↗</a> <span class="note">${esc(o.date)}${o.total?" · $"+esc(o.total):""}</span><div class="note">${(o.items||[]).map(esc).join(", ")}</div>${o.appt?`<div class="note">Appointment: ${esc(o.appt.label||o.appt.date)}${o.appt.time?" · "+esc(o.appt.time):""}${o.appt.location?" · "+esc(o.appt.location):""}${o.appt.cancelled?" · <b>cancelled</b>":""}</div>`:""}</li>`).join("")}</ul>`
@@ -1613,6 +1659,322 @@ function printRec(s){
   const old = document.title; document.title = recFile(s).replace(/\.xlsx$/,""); const done = ()=>{ document.title = old; };
   window.addEventListener("afterprint", done, {once:true}); (im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(()=>window.print());
 }
+/* ===================== DROP-OFF SERVICE AGREEMENT =====================
+   Paper form for gear dropped off in person. Page 1 covers the tune; page 2 is added for binding work.
+   Prices match topsheetz.ca. Printed blank, or filled in from the customer's record. */
+const DROP_CSS = `
+@media print{@page{size:letter portrait;margin:.3in .45in}}
+#printRoot .df{color:#0E1B2E;font-size:8.2pt;line-height:1.28;break-inside:avoid}
+#printRoot .df+.df{break-before:page}
+#printRoot .df *{box-sizing:border-box}
+#printRoot .df .dh{display:flex;align-items:center;gap:10px;border-bottom:2px solid #0E1B2E;padding-bottom:5px}
+#printRoot .df .dh img{width:.9in;display:block}
+#printRoot .df h1{font-size:16.5pt;margin:0;line-height:1.1;font-weight:700;color:#0E1B2E;letter-spacing:0;text-transform:none}
+#printRoot .df .sub{color:#35507A;font-size:8pt;margin:1px 0 0}
+#printRoot .df .wo{margin-left:auto;width:2.1in;font-size:8pt;font-weight:700;color:#35507A}
+#printRoot .df .wo div{display:flex;align-items:flex-end;gap:5px;height:17px}
+#printRoot .df .wo i{flex:1}
+#printRoot .df h2{font-size:10.5pt;margin:6px 0 2px;font-weight:700;color:#0E1B2E;letter-spacing:0;text-transform:none;display:flex;align-items:center;gap:6px}
+#printRoot .df h2 b{background:#0E1B2E;color:#fff;border-radius:50%;width:15px;height:15px;font-size:8pt;display:inline-flex;align-items:center;justify-content:center}
+#printRoot .df i{font-style:normal;border-bottom:1px solid #0E1B2E;display:inline-block;min-height:14px;color:#0E1B2E;font-weight:400;padding:0 2px}
+#printRoot .df .fl{display:flex;gap:10px}
+#printRoot .df .fl>div{flex:1;min-width:0}
+#printRoot .df .fl i{display:block;height:19px;font-size:9.5pt;line-height:19px;overflow:hidden;white-space:nowrap}
+#printRoot .df .fl span,#printRoot .df .lb{font-size:7pt;font-weight:700;color:#35507A}
+#printRoot .df .bx{display:inline-block;width:10px;height:10px;border:1.2px solid #0E1B2E;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#printRoot .df .op{display:flex;flex-wrap:wrap;gap:2px 13px;margin-top:3px;align-items:center}
+#printRoot .df .back{display:flex;align-items:flex-end;gap:12px;border:1.8px solid #0E1B2E;background:#E8F2FA;border-radius:5px;padding:5px 9px;font-weight:700;margin-top:5px}
+#printRoot .df .back big{font-size:11.5pt}
+#printRoot .df .back span{white-space:nowrap;display:flex;align-items:flex-end;gap:4px}
+#printRoot .df table{width:100%;border-collapse:collapse;table-layout:fixed}
+#printRoot .df td,#printRoot .df th{white-space:normal;padding:2px 4px;text-align:left;vertical-align:middle;line-height:1.2;font-size:8.2pt;border:0;color:#0E1B2E}
+#printRoot .df th{font-size:7pt;color:#35507A;font-weight:700}
+#printRoot .df .g td,#printRoot .df .g th{border:1px solid #9FB3CC}
+#printRoot .df .g td{height:19px}
+#printRoot .df .w td{border-top:1px solid #9FB3CC}
+#printRoot .df .w small{font-size:7pt;color:#35507A}
+#printRoot .df .w i{min-height:12px}
+#printRoot .df .q{display:inline-block;width:32px;height:13px;border:1.2px solid #0E1B2E;border-radius:2px;vertical-align:middle}
+#printRoot .df .r{text-align:right}
+#printRoot .df .tot td{font-weight:700;font-size:10pt;border-top:2px solid #0E1B2E}
+#printRoot .df .ag{border:1.2px solid #0E1B2E;border-radius:5px;padding:5px 9px}
+#printRoot .df ul{margin:0 0 3px;padding-left:13px}
+#printRoot .df li{margin:0 0 1.5px;padding:0;border:0;list-style:disc}
+#printRoot .df p{margin:0 0 4px;color:#0E1B2E;font-size:inherit}
+#printRoot .df .in{display:flex;gap:12px;align-items:center;border-top:1px solid #9FB3CC;padding:4px 0}
+#printRoot .df .in>div{flex:1}
+#printRoot .df .in>span{white-space:nowrap;font-weight:700}
+#printRoot .df .of{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;background:#E8F2FA;border-radius:4px;padding:5px 9px;margin-top:5px;font-size:7.8pt}
+#printRoot .df .ft{text-align:center;color:#35507A;font-size:7.5pt;margin-top:4px}
+#printRoot .df.b{font-size:9.2pt}
+#printRoot .df.b .g td{height:25px;font-size:8.8pt}
+#printRoot .df.b .g th{font-size:8pt;background:#E8F2FA}
+#printRoot .df.b .in{padding:7px 0}
+#printRoot .df.b .fl i{height:27px;line-height:27px}
+`;
+function dropForm(c, bind){
+  const L = LOCATIONS[0], x = v=>esc(v==null?"":v), bx = '<span class="bx"></span>', ln = (w,v)=>`<i style="width:${w}">${x(v)}</i>`, fl = (l,v,f)=>`<div${f?` style="flex:${f}"`:""}><i>${x(v)}</i><span>${l}</span></div>`;
+  const sk = (c&&c.skier)||{}, all = c ? gearList(c) : [], gear = all.slice(0,4), isB = i=>!!gear[i] && gearKind(gear[i])==="board", fs = gear.findIndex((g,i)=>!isB(i)), me = i=>!!c && i===Math.max(fs,0) && !isB(i), day = todayIso();
+  const ap = c ? apptsOf(c).filter(a=>a.a.date>=day && !a.a.cancelled).sort((a,b)=>a.a.date.localeCompare(b.a.date))[0] : null;
+  const kit = g=>((c&&c.kit)||{})[kitKey(g&&g.gear)]||{}, bt = (c&&c.boots)||{}, rows = n=>Array.from({length:n},(_,i)=>i);
+  const top = (t,s)=>`<div class="dh"><img class="plogo" alt="TopSheetz"><div><h1>${t}</h1><p class="sub">${s}</p></div><div class="wo"><div>Work order no. ${ln("auto",ap&&ap.o?ap.o.name:"")}</div><div>Date ${ln("auto",c?niceDate(day):"")}</div></div></div>`;
+  const foot = p=>`<div class="ft"><b>TopSheetz</b> · ${x(L.phone)} · ${x(L.email)} · topsheetz.ca${p}</div>`;
+  const sv = (n,d,p)=>`<tr><td>${bx}<b>${n}</b> <small>${d}</small></td><td>${p}</td><td><span class="q"></span></td><td><span class="q"></span></td><td>${p==="No charge"?"$0.00":ln("100%")}</td></tr>`;
+  const init = '<span>Initials: '+ln(".6in")+'</span>';
+  const one = `<div class="df">${top("Drop-off service agreement","Ski &amp; snowboard tuning · Renfrew County · Please print clearly")}
+    <h2><b>1</b>Your contact details</h2>
+    <div class="fl">${fl("Full name *",c&&c.name,1.4)}${fl("Phone *",c&&c.phone)}${fl("Email",c&&c.email,1.4)}</div>
+    <div class="fl">${fl("Address, town and postal code",c&&c.address,1.45)}<div class="op" style="flex:1;flex-wrap:nowrap;gap:2px 9px;margin:0"><span class="lb">Reach me by:</span><span>${bx}Call</span><span>${bx}Text</span><span>${bx}Email</span><span>${bx}Facebook</span></div></div>
+    <h2><b>2</b>Your gear</h2>
+    <table class="g"><colgroup><col style="width:5%"><col style="width:30%"><col style="width:9%"><col style="width:9%"><col style="width:19%"><col></colgroup><tr><th>Set</th><th>Brand and model</th><th>Length</th><th>Junior?*</th><th>Skier or rider</th><th>Damage, problem areas (or “none”)</th></tr>
+    ${rows(4).map(i=>`<tr><td>${i+1}</td><td>${x((gear[i]||{}).gear||"").replace(" — "," ")}</td><td>${x(kit(gear[i]).size)}</td><td>${bx}</td><td></td><td></td></tr>`).join("")}</table>
+    <div class="op"><span class="lb">*130 cm and under</span><span class="lb" style="margin-left:auto">How we received your gear:</span><span>${bx}Drop-off</span><span>${bx}Curbside</span><span>Date ${ln(".85in")}</span><span>Time ${ln(".6in")}</span></div>
+    <div class="back"><big>I need it back by</big><span>Date ${ln(".95in")}</span><span>Time ${ln(".65in")}</span><span style="flex:1">Pick-up location ${ln("1.9in")}</span></div>
+    <h2><b>3</b>Work requested</h2>
+    <table class="w"><colgroup><col style="width:63%"><col style="width:10%"><col style="width:8%"><col style="width:8%"><col></colgroup><tr><th>Service</th><th>Price</th><th>Skis</th><th>Boards</th><th>Amount</th></tr>
+    ${sv("Hot Wax","Base clean, hot wax, scrape and brush · 20 min","$30")}${sv("Edge + Wax","Side and base edges, deburr and detune, hot wax · 45 min","$55")}${sv("Full Tune","Base flatten and structure, minor P-tex, full edges, wax · 24 hr","$75")}
+    ${sv("5-Wax Season Pass","Five hot waxes through the season","$125")}${sv("Season Pass wax","Pass no. "+ln("1in")+" · wax "+ln(".25in")+" of 5","No charge")}
+    ${sv("P-tex base repair","Add-on to a tune · final price quoted after inspection","From $15")}${sv("Top sheet epoxy repair","Add-on to a tune · final price quoted after inspection","From $20")}
+    ${bind?sv("Binding work","DIN adjustment $10 or DIN with binding fitting $20, per set · complete page 2","$10 / $20").replace(/<td><span class="q"><\/span><\/td>(?=<td><i)/,"<td></td>"):""}
+    <tr><td colspan="4">${bx}<b>Beaverwax to take home</b> <small>(write quantity) &nbsp; Scented $20 ${ln(".22in")} &nbsp; All / Cold / Warm $20 ${ln(".22in")} &nbsp; DamFast $25 ${ln(".22in")}<br>Graphene $50 ${ln(".22in")} &nbsp; 3-pack $25 ${ln(".22in")} &nbsp; Base cleaner $20 ${ln(".22in")} &nbsp; Pocket wax and scraper $25 ${ln(".22in")}</small></td><td>${ln("100%")}</td></tr>
+    <tr><td colspan="4" class="r">Discounts: ${bx}$10 off each junior tune &nbsp; ${bx}10% off tunes for families and teams (4 or more pairs)</td><td>− ${ln("80%")}</td></tr>
+    <tr class="tot"><td colspan="4" class="r">Estimated total (CAD)</td><td>$ ${ln("80%")}</td></tr></table>
+    <h2><b>4</b>Agreement</h2>
+    <div class="ag"><ul><li>I authorize the work above at the estimated price. Repairs and extra work are quoted first. Ask me before going more than <span style="white-space:nowrap">$${ln(".4in")}</span> over.</li>
+      <li>My gear details are accurate to the best of my knowledge, including any damage I know about. TopSheetz isn’t responsible for damage or wear already there at drop-off, and may decline gear it can’t tune safely.</li>
+      <li>${bind?"Binding work also needs page 2 completed and signed.":"This agreement does not cover mounting, adjusting or testing bindings."}</li>
+      <li>Payment is due when gear is returned. Gear not collected within 60 days of our notice that it’s ready may be charged a reasonable storage fee.</li></ul>
+      <div class="in"><div><b>Release of liability.</b> Skiing and snowboarding carry risks of injury that no tune can remove, and I accept those risks. To the fullest extent allowed by law, I release TopSheetz from liability for injury, loss or damage from using this equipment. This does not remove rights the law says I can’t give up.</div>${init}</div>
+      <div class="op" style="border-top:1px solid #9FB3CC;padding-top:4px;margin:0">${bx.replace("margin-right:4px","")}<b style="margin-left:-13px">I have read and agree to this service agreement.</b></div>
+      <div style="font-size:7.6pt;margin-top:2px">${bx}<b>Optional:</b> Send me TopSheetz promotional emails (deals and new products). I can unsubscribe at any time.</div>
+      <div class="fl" style="margin-top:3px">${fl("Customer signature *","",1.6)}${fl("Printed name")}${fl("Date","",.6)}</div>
+      <div class="fl">${fl("Parent or guardian signature (if under 18)","",1.6)}${fl("Printed name")}${fl("Date","",.6)}</div></div>
+    <div class="of"><b>Office use</b><span>Received by ${ln(".7in")}</span><span>Tech ${ln(".7in")}</span><span>Completed ${ln(".7in")}</span><span>Paid ${bx}</span><span>Returned ${ln(".7in")}</span></div>
+    ${foot(bind?" · Page 1 of 2":"")}</div>`;
+  if(!bind) return one;
+  const S = i=>me(i) ? sk : {}, B = i=>me(i) ? bt : {}, typ = i=>["I","II","III"].map((t,k)=>`<span style="margin-right:6px">${String(S(i).type)===String(k)&&S(i).type!=null&&S(i).type!==""?'<span class="bx" style="background:#0E1B2E"></span>':bx}${t}</span>`).join("");
+  const R = [["Work wanted",i=>`${bx}DIN $10<br>${bx}DIN + fitting $20<br>${bx}Not sure<br>${isB(i)?'<span class="bx" style="background:#0E1B2E"></span>':bx}Snowboard-NA`],["Skier’s name *",i=>me(i)?x(c.name):""],["Age *",i=>x(S(i).age)],["Weight (lb) *",i=>x(skLb(S(i)))],["Height (ft / in) *",i=>x(ftIn(skIn(S(i))))],["Skier type * (see below)",typ],
+    ["Boot brand, model, size",i=>x([B(i).brand,B(i).model,B(i).size].filter(Boolean).join(" "))],["Boot sole length (mm)",i=>x(S(i).bsl)],["Boot sole type, if known",i=>x(B(i).sole)],["Binding brand and model",i=>isB(i)?"":x((gear[i]||{}).binding)],["Past release problems or damage",()=>""]];
+  return one+`<div class="df b">${top("Binding work agreement","Set numbers match the gear list on page 1 · Fill out to the best of your knowledge")}
+    <h2><b>5</b>Skier, boot and binding details</h2>
+    ${c?'<p class="sub">Please check anything already filled in and correct it if it has changed.</p>':""}
+    <table class="g"><colgroup><col style="width:20%"><col><col><col><col></colgroup><tr><th></th>${rows(4).map(i=>`<th>Set ${i+1}</th>`).join("")}</tr>${R.map(([l,f])=>`<tr><th>${l}</th>${rows(4).map(i=>`<td>${f(i)}</td>`).join("")}</tr>`).join("")}</table>
+    <p style="margin:5px 0 0;font-size:8.2pt"><b>Skier type is your choice.</b> <b>I</b>: cautious, lower settings, more likely to release by accident. <b>II</b>: moderate, average settings for most recreational skiers. <b>III</b>: fast or aggressive, higher settings, less likely to release in a fall. Not for skiers under 48 lb.</p>
+    <h2><b>6</b>Binding agreement</h2>
+    <div class="ag"><p>TopSheetz will inspect my equipment first and may decline work it can’t do safely, at no charge for the binding work. My settings will be based on these details and any confirmed with me in person. I will check the settings and sign again when my gear is returned.</p>
+      <div class="in"><div><b>Release of liability.</b> The details I gave are accurate to the best of my knowledge. I have been warned that skiing carries risks of injury, and I accept those risks. To the fullest extent allowed by law, I release TopSheetz, and the maker and distributor of my bindings, from liability for injury, loss or damage from using this equipment. TopSheetz gives no warranty beyond the binding maker’s own. This does not remove rights the law says I can’t give up.</div>${init}</div>
+      <div class="in"><div><b>I understand that bindings will not release or hold in every situation, cannot prevent every injury and do not guarantee my safety.</b></div>${init}</div>
+      <p style="margin:3px 0 0;font-size:8.2pt">Each adult skier signs for their own set. For a skier under 18, both the skier and a parent or guardian sign.</p>
+      ${[1,2,3,4].map(s=>`<div class="fl">${fl("Set "+s+": skier’s signature","",1.3)}${fl("Parent or guardian name and signature (if under 18)","",1.7)}${fl("Date","",.6)}</div>`).join("")}</div>
+    ${foot(" · Page 2 of 2")}</div>`;
+}
+const LOGO_SVG = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjE4IC0yNyAxOTY0IDEzNzciIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iVG9wU2hlZXR6Ij48dGl0bGU+VG9wU2hlZXR6PC90aXRsZT48ZGVmcz48Y2xpcFBhdGggaWQ9Ims1Ij48cGF0aCBkPSJNNDMyIDMyNkgxNTcyUTE2MDggMzMyIDE2MTAgMzU0TDE2MTggMzgwUTE2MjAgMzk1IDE1OTIgMzk1SDQxMlEzODQgMzk1IDM4NiAzODBMMzk0IDM1NFEzOTYgMzMyIDQzMiAzMjZaIi8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9Ims2Ij48cGF0aCBkPSJNMzkyIDQxOEgxNjEyUTE2NzAgNDE4IDE2NzIgNDU5UTE2NzIgNDk0IDE2MzAgNDk0SDM3NFEzMzIgNDk0IDMzMiA0NTlRMzM0IDQxOCAzOTIgNDE4WiIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGZpbGw9IiMxQTIyMzMiIHN0cm9rZT0iIzFBMjIzMyIgc3Ryb2tlLXdpZHRoPSIyOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTE2MCA4MzBBODQyIDgzNSAwIDAgMSAxODQ0IDgzMFoiLz48cGF0aCBkPSJNNDQuMSA4MDMuOFE0MCA3NTIgOTIuMCA3NTIuMEwxOTA4LjAgNzUyLjBRMTk2MCA3NTIgMTk1NS45IDgwMy44TDE5MTguMSAxMjc2LjJRMTkxNCAxMzI4IDE4NjIuMCAxMzI4LjBMMTM4LjAgMTMyOC4wUTg2IDEzMjggODEuOSAxMjc2LjJaIi8+PC9nPjxwYXRoIGZpbGw9IiNGRkZGRkYiIGQ9Ik0xNjAgODMwQTg0MiA4MzUgMCAwIDEgMTg0NCA4MzBaIi8+PHBhdGggZmlsbD0iI0ZGRkZGRiIgZD0iTTQ0LjEgODAzLjhRNDAgNzUyIDkyLjAgNzUyLjBMMTkwOC4wIDc1Mi4wUTE5NjAgNzUyIDE5NTUuOSA4MDMuOEwxOTE4LjEgMTI3Ni4yUTE5MTQgMTMyOCAxODYyLjAgMTMyOC4wTDEzOC4wIDEzMjguMFE4NiAxMzI4IDgxLjkgMTI3Ni4yWiIvPjxwYXRoIGZpbGw9IiM1Mjc4OUMiIGQ9Ik02NTYgMTM5Qzc1MiA4MiA4ODIgNTAgMTAwMiA1MFMxMjUyIDgyIDEzNDggMTM5WiIvPjxwYXRoIGZpbGw9IiM1Mjc4OUMiIGQ9Ik02NTIgMTUwSDEzNTJRMTM4NyAxNTAgMTQxMiAxNjhRMTQ0OCAxOTMgMTQ3MiAyMjJINTMyUTU1NiAxOTMgNTkyIDE2OFE2MTcgMTUwIDY1MiAxNTBaIi8+PHBhdGggZmlsbD0iI0QyRTVGNCIgZD0iTTUzMCAyMjJIMTQ3NFExNDkwIDIzOCAxNDk4IDI1NUg1MDZRNTE0IDIzOCA1MzAgMjIyWiIvPjxwYXRoIGZpbGw9IiM1Mjc4OUMiIGQ9Ik01MDYgMjU1SDE0OThRMTUzNCAyNjIgMTU1NCAyOTNINDUwUTQ3MCAyNjIgNTA2IDI1NVoiLz48cGF0aCBmaWxsPSIjRDJFNUY0IiBkPSJNNDUwIDI5M0gxNTU0UTE1NjggMzA4IDE1NzIgMzI2SDQzMlE0MzYgMzA4IDQ1MCAyOTNaIi8+PGcgY2xpcC1wYXRoPSJ1cmwoI2s1KSI+PHBhdGggZmlsbD0iIzUyNzg5QyIgZD0iTTIwMCAzMjZIMTgwMFYzNTJIMjAwWiIvPjxwYXRoIGZpbGw9IiM5MkJFREEiIGQ9Ik0yMDAgMzUySDE4MDBWMzk2SDIwMFoiLz48L2c+PGcgY2xpcC1wYXRoPSJ1cmwoI2s2KSI+PHBhdGggZmlsbD0iIzkyQkVEQSIgZD0iTTIwMCA0MThIMTgwMFY0NTlIMjAwWiIvPjxwYXRoIGZpbGw9IiNEMkU1RjQiIGQ9Ik0yMDAgNDU5SDE4MDBWNDk1SDIwMFoiLz48L2c+PHBhdGggZmlsbD0iIzkyQkVEQSIgZD0iTTQ0MiA1NDVIMTU2MlExNjUyIDU0NiAxNzI0IDU1NlExNjUyIDU2NiAxNTYyIDU2N0g0NDJRMzUyIDU2NiAyODAgNTU2UTM1MiA1NDYgNDQyIDU0NVoiLz48cGF0aCBmaWxsPSIjRkZGRkZGIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik05OS41IDgwOC41TDE0MC4wIDEyNzcuMEwxODYwLjAgMTI3Ny4wTDE5MDAuNSA4MDguMEwxODQ0LjUgODI0LjBMMTgyOS4wIDgyMi41TDE3NzIuNSA3NDAuMEwxNjgyLjUgNjYxLjVMMTYzOS41IDY1OS4wTDE1NzEuNSA1ODIuNUwxNTQ0LjUgNTg2LjBMMTQ1MS41IDQ4OC41TDE0MDkuNSA1MjYuNUwxMzkyLjAgNTI3LjBMMTM1Ni41IDU3My41TDEzMzkuNSA1NzQuMEwxMjg1LjUgNTEyLjBMMTI1MC4wIDUxNi4wTDExODkuMCA0NDEuNUwxMTY0LjUgNDQ1LjBMMTA5Ni4wIDM1OS4wTDEwNzQuMCAzNTYuNUw5ODcuNSAyNDkuMEw5NDUuMCAyOTYuNUw5MzEuNSAzMDIuNUw4OTYuNSAzMzcuMEw4NDQuNSA0MDguMEw4MjguNSA0MDguNUw4MTAuNSAzOTguMEw3ODYuNSA0MjEuNUw3NjEuNSA0MjUuNUw2ODguMCA1MzEuNUw2NjMuNSA1NTQuNUw2NDUuNSA1NTUuNUw2MDQuMCA1MjguNUw1NjguMCA1NTMuMEw1MzQuMCA1OTkuMEw1MDUuMCA1OTQuMEw0OTMuNSA1OTguMEw0MzMuNSA2NzIuMEw0MTUuMCA2NzMuMEwzNzcuMCA2NTAuNUwyODcuNSA3MzMuNUwyNjAuMCA3MzcuMEwxODMuNSA4MzIuNVoiLz48cGF0aCBmaWxsPSIjQkNFNEZBIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xMTEwLjUgODc4LjVMMTExOS4wIDg2Ni4wTDExMDUuNSA4NjQuMEwxMDg0LjUgODcyLjBMMTA4OS4wIDg0NS41TDEwNzQuNSA4MzguMEwxMDMxLjUgODY2LjVMMTAwOS41IDkxNS4wTDEwMTkuNSA5MTguNUwxMDU4LjAgODk5LjVMMTA0NS41IDkyMy4wTDEwNTIuMCA5MzAuNUwxMDkyLjUgOTA0LjBMMTEzOS4yIDg5NS4zWk0xMzI4LjUgOTMxLjVMMTM4NS41IDkzNC41TDEzODEuNSA5MjQuMEwxMjMwLjcgODI0LjVMMTIzNC44IDgzNi44Wk01MzAuMCA4NjUuMEw0ODYuNSA4MTguNUw0NDUuMCA4NzAuMEw0MjMuMCA4ODEuNUw0MDUuNSA5MDkuNUw0MTkuNSA5MTQuNUw0ODcuMCA4NzQuMEw1MjQuNSA4NzMuMFpNMTU1NS41IDgxMy4wTDE1NTkuNSA4MjIuNUwxNjUzLjUgOTAwLjVMMTY2Ni41IDkwNC41TDE2NzYuMCA4OTguMEwxNjcyLjAgODgyLjBMMTU2NS41IDgxMS41Wk0zNzMuNSA4MDUuMEwzNTguNSA4MDUuMEwyODUuNSA4NTAuNUwyNzUuNSA4NjUuNUwyOTEuNSA4NjcuNVpNMTI5Mi41IDc5OC41TDEzNzguNSA4NDMuNUwxNDkyLjUgODg5LjVMMTUxMi4wIDg4OS41TDEzNDEuNSA3ODQuMEwxMzI5LjAgNzg3LjBMMTI1Mi45IDc2OS4xWk0xMDkzLjAgNzY3LjBMMTA5NC41IDc5My41TDExMDUuNSA4MDQuMEwxMDk3LjUgODI0LjBMMTEwNi4wIDg0MC41TDExMzAuMCA4NDIuNUwxMjI5LjYgODk0LjZaTTMyMy41IDc2NS4wTDMwOS41IDc2Ni41TDIzOC41IDgxNC41TDIwOS41IDg0Ny41TDIyMy41IDg1MC4wTDI3Ni4wIDgxNS41TDMyMC4wIDc3OC4wWk00OTQuNSA3NTAuNUw1MDAuMiA3ODUuMkw1NjcuMSA4MDkuNUw1NTkuMCA3OTcuMFpNODIzLjUgNzQ5LjBMODEzLjAgNzQ5LjVMNjI1LjAgODY1LjBMNjE3LjAgODc3LjVMNjQzLjUgODcxLjBMNzEzLjAgODM0LjBMNzk4LjAgNzc1LjBaTTE1OTQuNSA3NDkuNUwxNjAzLjAgNzYwLjBMMTcxNC4wIDgwNS41TDE3MzAuMCA4MDQuNUwxNjk5LjAgNzc2LjVMMTcwOS4wIDc3MS41TDE3MDQuMCA3NjIuMEwxNjg1LjUgNzY1LjVMMTY2NS4wIDc1Ny4wTDE2NTAuNSA3NDIuMEwxNjE4LjAgNzQ2LjVMMTYwOS41IDc0MC41Wk0xNjc4LjUgNzI5LjBMMTczNi41IDc2NS41TDE3NTIuNSA3NjkuMEwxNzA0LjAgNzExLjBaTTk0Mi41IDY5MC41TDg2MS4wIDc2OS41TDc3NS41IDg0MS4wTDc1OS4wIDg3Mi41TDc5NS41IDg1OC4wTDcxMC4wIDk0NC4wTDcxMy4wIDk1NS4wTDczMi4wIDk1NS41TDc2NC4wIDkzNS41TDgyNy41IDg3Ni4wTDg4MC41IDgwNS41TDk0MS40IDcxMy43Wk0xMDU5LjAgNjczLjBMMTAzOS4wIDY4Mi41TDk3MC4wIDc1My41TDkwOS41IDgyOC4wTDg5MS41IDgzNi4wTDg0Ni41IDkxMi44TDg2Ny4wIDkwMy4wTDk5MS4wIDc3Mi41TDk3Ni41IDgwMS4wTDk3OS41IDgwOS41TDk5My4wIDgwNC4wTDEwNTQuNSA3NDguNUwxMDcxLjUgNzExLjBMMTA2OS41IDY5MC41Wk0xNDQ1LjUgNjA2LjVMMTQzMC41IDYyNi4wTDE0MzAuMCA2MzguNUwxNDgwLjYgNjU0LjhMMTQ1Ni41IDYwNi4wWk0xMjc0LjAgNzIxLjVMMTI4NS4wIDcyMi41TDEzMzkuMCA2NzguMEwxMzA3LjUgNzMzLjBMMTMxMy4wIDc0Ni41TDEzMjYuNSA3NDkuMEwxMzYwLjUgNzM1LjVMMTM0Mi41IDc1OC4wTDEzNDIuNSA3NjcuNUwxNDQzLjUgODM1LjVMMTQ2MS41IDgzOS4wTDE0MTMuNSA3ODUuMEwxNTQ4LjUgODYzLjVMMTU2My41IDg2My41TDE1NDguMCA4MjUuNUwxNTI0LjUgNzkyLjVMMTUxMy41IDc5NC41TDE0NjIuNSA3NjkuMEwxMzg4LjUgNzE5LjVMMTM3MS41IDcwMi4wTDEzNjcuMCA2NzEuMEwxMzk2LjUgNjAzLjBMMTI2OC45IDcxNC4wWk02MjIuNSA1NzMuNUw2MDcuMCA1NzIuNUw1MjMuMCA2NjUuNUw0OTYuNSA2ODAuMEw0ODQuNSA2OTkuMEw0ODkuNSA3MTIuMEw1MjIuMCA3MzAuMEw1NTEuNyA3MDEuMkw1ODcuNSA2OTUuNUw2MzQuMiA2MjIuNUw2MDMuMSA2MTYuNkw1ODYuNSA2MjQuMFpNOTgwLjUgNDE2LjVMOTcwLjAgNDI4LjVMOTYwLjUgNDU5LjVMOTcwLjAgNDkyLjBMODg2LjEgNTc2LjlMODkzLjAgNTg3LjBMOTAyLjAgNTg3LjBMOTQyLjAgNTQ3LjVMOTU4LjUgNTUyLjVMMTAyMi41IDQ4NS41TDEwMjMuMCA0NzQuMEw5OTUuNSA0NDYuNVpNOTI1LjUgNDE0LjVMOTEwLjAgNDIyLjVMNzQzLjUgNjAyLjBMNzM1LjAgNjA1LjBMNzM1LjUgNTk1LjVMNzYwLjAgNTYzLjBMNzA4LjAgNTg3LjBMNjc3LjIgNjE2LjFMNjg1LjAgNjAwLjVMNjczLjUgNjA2LjVMNjcwLjUgNjE4LjBMNjIyLjUgNjc4LjVMNTg2LjUgNzEzLjBMNjEyLjUgNzM0LjBMNjI1LjUgNzM1LjBMNzI1LjUgNjEyLjBMNzA0LjAgNjQ5LjNMODA2LjUgNTc4LjVMODk0LjUgNDgwLjVaIi8+PHBhdGggZmlsbD0iIzkyQkVEQSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMTMyOC4wIDkzMS4wTDEzNzQuNCA5MzcuOUwxMzc5LjggOTIyLjlMMTIyOC4zIDgyOS43Wk00OTAuNCA4MjMuNkw0NzkuMCA4MjcuMEw0NDUuMCA4NzAuMEw0MjEuNSA4ODMuNUw0MDYuNSA5MDkuMEw0MjAuMCA5MTQuMEw0ODcuMCA4NzQuMEw1MTYuOSA4NzIuMEw1MjUuNiA4NjAuNFpNMTY1My4wIDkwMC4wTDE2NjYuNSA5MDQuMEwxNjc1LjUgODk4LjBMMTY3Ny4wIDg4OS4wTDE2NjkuMCA4ODAuMEwxNTYyLjggODE4LjJaTTEwOTIuMSA3NjUuN0wxMDk0LjUgNzkyLjVMMTEwNS41IDgwNC4wTDEwOTguMCA4MjYuMEwxMTA1LjUgODM5LjVMMTEyNi41IDg0MS4wTDEyMTIuMSA4ODUuMUwxMjA3LjEgODc0LjBaTTQ5NC4zIDc1MC44TDQ5Ny4wIDc4My41TDU1OS40IDgwNi40TDU1NC4wIDc5My41Wk0xNjc0LjggNzI2LjRMMTczOS40IDc2MC40TDE3NDYuNSA3NjIuMEwxNzA1LjUgNzEyLjVaIi8+PHBhdGggZmlsbD0iIzUyNzg5QyIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNjk2LjUgNjQyLjVMNjIxLjUgNjgwLjBMNTg3LjAgNzEyLjVMNjEyLjAgNzMzLjVMNjI2LjUgNzM0LjBMNjgyLjAgNjY4LjVaIi8+PHBhdGggZmlsbD0iIzFBMjIzMyIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNODMwLjUgNjMwLjVMNzgwLjAgNjgzLjVMNzQ2LjUgNzM2LjVMNzk0LjAgNjg3LjBaTTkyLjAgNzk4LjBMMTM0LjAgMTI4My4wTDE4NjYuMCAxMjgzLjBMMTkwOC4wIDc5OC4wTDE4MzUuMCA4MTYuNUwxNzc4LjUgNzM0LjBMMTY4OC41IDY1NS41TDE2NDUuNSA2NTMuMEwxNTc3LjAgNTc2LjBMMTU1MC41IDU4MC4wTDE1MjUuNSA1NDguMEwxNDk4LjAgNTMwLjVMMTQ3MS41IDQ5NC4wTDE0NTQuNSA0ODEuMEwxNDI5LjAgNDkzLjBMMTQwMy41IDUyMC41TDEzODYuMCA1MjEuMEwxMzQ1LjUgNTY4LjBMMTI4OS41IDUwNC41TDEyNTYuMCA1MTAuMEwxMTk1LjAgNDM1LjVMMTE4Ni4wIDQzMS41TDExNzAuNSA0MzkuMEwxMTAwLjUgMzUxLjBMMTA4MC4wIDM1MC41TDk4OS4wIDIzOS4wTDg5MC41IDMzMS4wTDgzOC41IDQwMi4wTDgwOS4wIDM4OC41TDc4MC41IDQxNS41TDc1NS41IDQxOS41TDY4Mi4wIDUyNS41TDY1Ny41IDU0OC41TDYwMi4wIDUyMC4wTDU2NC4wIDU0NS4wTDUyOC4wIDU5My4wTDUwOC41IDU4Ny41TDQ4Ny41IDU5Mi4wTDQyNy41IDY2Ni4wTDM4My41IDY0My41TDM3MS4wIDY0NC41TDI4MS41IDcyNy41TDI1NC4wIDczMS4wTDE3Ny41IDgyNi41Wk0xMjI4LjUgODI4LjVMMTM4NC41IDkzMi41TDEzMzEuMCA5MjkuMFpNMTU1Ny4wIDgxMy4wTDE2NzEuNSA4ODYuMEwxNjczLjAgODk2LjVMMTY1Ny41IDg5OS4wWk05NzMuMCA5MDQuNUwxMDg2LjUgNzYxLjVMMTE1OC4wIDgzMy41TDEyMjIuNSA4ODguMEwxMTE4LjAgODM1LjBMMTExMi41IDg0NS4wTDExMzIuMCA4NzAuMEwxMTE5LjAgODY2LjBMMTEwNy4wIDg4MC4wTDExMzUuNyA4OTMuNkwxMDkyLjUgOTAwLjBMMTA0OC41IDkyOC41TDEwNjEuNSA4OTQuNUwxMDEyLjAgOTE1LjVMMTAzMi41IDg2Ni4wWk01NjUuNSA4MDYuNUw1MDYuMCA3ODIuNUw0OTIuNSA3ODIuNUw0ODIuMCA3OTIuNUw0OTkuMCA4MTAuNUw0ODYuNSA4MjEuMEw1MjYuNSA4NzAuMEw0ODkuNSA4NjkuMEw0MTAuMCA5MDkuMEw0MjYuMCA4ODQuMEw0NTIuNCA4MzAuNkwzNjguMCA4ODMuMEw0ODcuMCA3NDQuNVpNMTU4MC41IDczNC4wTDE2NzguNSA2NzMuMEwxNzAxLjAgNzEyLjVMMTc1MC4wIDc2Ny4wTDE2NzYuMiA3MjQuNEwxNjc5LjUgNzQ5LjVMMTcwNy4wIDc2OS4wTDE2OTUuNSA3NzguMEwxNzI2LjAgODA2LjVMMTU5Ny4wIDc1Mi41TDE2MzYuNiA3MjMuNlpNMTE2Ni4wIDY2OC4wTDEzNDMuMCA3ODkuNUwxNTE1LjAgODkyLjVMMTM4MC41IDg0MC41TDEyNTkuMCA3NzQuMFpNNDA5LjAgNjk0LjVMMzc4LjggNzE0LjBMMzk0LjAgNzI4LjVMMzg1LjUgNzQyLjBMMzc0LjUgNzQ0LjVMMzk4LjUgNzgyLjVMMzkzLjUgNzkxLjVMMjg1LjUgODY2LjVMMjcwLjAgODU2LjBMMzE5LjUgNzc1LjVMMjI0LjAgODQ2LjBMMjAyLjUgODQyLjBMMjcwLjAgNzUzLjBMMjk3LjAgNzUxLjBMMzc4LjUgNjY2LjVaTTE0MzguMCA1MjEuMEwxNDQ5LjAgNTMyLjBMMTQ0OC4wIDU0OS4wTDE0ODcuNSA1NzQuMEwxNDcxLjUgNTg1LjdMMTUyMS41IDYzOS41TDE0NTQuMCA2MDIuNUwxNDc0LjUgNjUwLjVMMTQxOS4wIDYzMC45TDE0ODkuNSA2OTkuMEwxNDU4LjUgNjkzLjBMMTQ1MS4wIDcwMC41TDE0NTEuMCA3MTQuNUwxNTA1LjUgNzU5LjBMMTUwMy4wIDc3MC4wTDE1NDUuMCA4MjcuNUwxNTU5LjUgODY0LjVMMTQwNC4wIDc3Ny41TDE0NTkuNSA4NDEuNUwxMzQyLjQgNzY0LjhMMTM2NS4wIDczMC4wTDEzMjcuMCA3NDUuNUwxMzE0LjAgNzQzLjBMMTMxMC41IDczNC41TDEzNDYuMCA2NjkuNUwxMjgyLjUgNzIwLjBMMTI0OS41IDY5Ny41TDEzMTYuNSA2MTEuMEwxMzQwLjAgNjE1LjBMMTM5MC4wIDU1Ni4wTDE0MDMuMCA1NjguNVpNMTEzNy41IDYyMC41TDEwNTQuMCA1NzQuMEwxMTAxLjIgNjUzLjJMMTAzMS4xIDU5MS45TDEwMjguNSA2MTYuMEwxMDIwLjUgNjI3LjBMMTA2NS4wIDY4OC41TDEwNjguMCA3MTAuNUwxMDYwLjAgNzM0LjVMMTAzOS4wIDc1OS41TDk4MC41IDgwOC4wTDk5Ny4yIDc2NS4yTDg1Ny4wIDkwOC4wTDg5Ny41IDgzMi41TDkzNi41IDczNC41TDkzMy41IDcxNy4wTDgyNC41IDg3NC4wTDc4My4wIDkxNi4wTDczMC41IDk1Mi41TDcxMS41IDk0OC4wTDgxNC40IDg0My40TDc0Ny4wIDg3Ni41TDgyOS41IDc0NS41TDc0MC4wIDgxMi41TDY3NS4wIDg1MS41TDUwOS41IDkxNy4wTDcwNS4zIDc3Ni4xTDY1NS41IDc4NS4wTDcwNy41IDcyOC41TDY1OS4xIDc0MS4zTDc3My41IDY1Mi41TDg0Mi41IDU4My41TDg4My41IDYxMy41TDg4My41IDY0MC42TDkyNi4wIDU5Ny4wTDk0Mi4yIDYxMC43TDEwMzUuNSA1MTguMFpNMTEyMy41IDUxOS41TDExNzkuNSA1MzQuMEwxMTU4LjAgNTAyLjVMMTE3Ny45IDQ3Ni41TDEyMjYuMCA1MzguNUwxMTkzLjAgNTE0LjBMMTIxMS4wIDU1OC41TDEyNDMuMCA1OTguNVpNMTA3MS4wIDQyMy4wTDEwMTYuMCA0MDUuMEwxMDQxLjUgNDUyLjBMOTc5LjUgNDEyLjVMOTkxLjUgNDQ3LjBMMTAyMS41IDQ4MC4wTDk1Mi41IDU1MS41TDk0MC4wIDU0NC41TDg5OC4wIDU4NS41TDg2NS4wIDU1OC4wTDg5OS43IDQ2OC4xTDgwOS41IDU3MS4wTDcxNC4wIDY0MS4wTDczNC41IDU5OS41TDYyMi4wIDczMy4wTDU1OS41IDY5Mi41TDUyMC41IDcyNy4wTDQ4Ny41IDcwNC41TDQ5OC41IDY4MC4wTDQ2MS41IDY5NS41TDQ0Ny4wIDY4Ny41TDUwNC41IDYxMi41TDUyMS4wIDYyMC4wTDUxMy4wIDY0NS4wTDYwMS4wIDU0My41TDYyNi4wIDU2OC41TDU3OS41IDYzMi4wTDYwNy41IDYxNy4wTDY0NS41IDU4NC41TDY3OS4wIDYwOC41TDc1Ny42IDUwMi45TDcyMi4wIDUxOS4wTDc3NC4wIDQ0Ny41TDc4OS41IDQ0NS41TDgxMC41IDQyNi4wTDgxOS4xIDQ1NS45TDg2OC41IDQwNi41TDkyNi41IDMzNC4wTDk0Mi4wIDMzNS41TDk4My41IDI4MC4wTDk4NS41IDMwNS41TDEwMTcuMCAzMzcuNUw5OTEuMCAzMjkuMEw5OTkuNSAzNTYuMFoiLz48cGF0aCBmaWxsPSIjRkZGRkZGIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xMzMgODUyUTIwNSA4OTMgMjk4IDkwOFEyOTMgOTM2IDMwMSA5NjRRMjcyIDk0OSAyNDMgOTQ4TDI2MiAxMTkwUTI2MyAxMjEyIDI3MCAxMjI3TDIwMiAxMjMwUTIwOSAxMjEyIDIwOCAxMTkwTDE5MCA5NDVRMTc4IDkyNCAxNDMgOTI1UTE0NCA4ODggMTMzIDg1MlpNMzQxLjkgOTkyLjBRMzQwIDk0OCAzODMuNyA5NTMuMEw0NDYuMyA5NjAuMFE0OTAgOTY1IDQ5MS44IDEwMDkuMEw0OTguMiAxMTY5LjBRNTAwIDEyMTMgNDU2LjEgMTIxNS43TDM5NS45IDEyMTkuM1EzNTIgMTIyMiAzNTAuMSAxMTc4LjBaTTM5My42IDEwMTIuMFEzOTMgOTk4IDQwNy4wIDk5OC4wTDQyNy4wIDk5OC4wUTQ0MSA5OTggNDQxLjUgMTAxMi4wTDQ0Ni41IDExNTguMFE0NDcgMTE3MiA0MzMuMCAxMTcyLjBMNDE0LjAgMTE3Mi4wUTQwMCAxMTcyIDM5OS40IDExNTguMFpNNTQyIDk2N0w2NDIgOTcwUTY5NyA5NzMgNjk4IDEwMzBMNjk5IDEwNzhRNjk5IDExMjMgNjU1IDExMjRINjAyVjExODJRNjAzIDEyMDAgNjEwIDEyMTFINTUyUTU1OCAxMjAwIDU1NyAxMTgyTDU1MSAxMDAwUTU1MCA5ODIgNTQyIDk2N1pNNTk4LjUgMTAyMy4wUTU5OCAxMDExIDYxMC4wIDEwMTEuMEw2MzUuMCAxMDExLjBRNjQ3IDEwMTEgNjQ3LjUgMTAyMy4wTDY0OS41IDEwNzQuMFE2NTAgMTA4NiA2MzguMCAxMDg2LjBMNjEzLjAgMTA4Ni4wUTYwMSAxMDg2IDYwMC41IDEwNzQuMFpNOTI0IDEwMjlMOTE1IDEwMDBROTA4IDk3MCA4NzYgOTcwSDgxMlE3NzIgOTcwIDc3MiAxMDEwVjEwNzBRNzcyIDExMTAgODEyIDExMTBIODY5VjExNjhIODI3TDgyMyAxMTU2TDc2MSAxMTUzUTc3NCAxMTY0IDc4MCAxMTg0UTc4NyAxMjEwIDgxNiAxMjEwSDg4MFE5MjAgMTIxMCA5MjAgMTE2OFYxMTEyUTkyMCAxMDcxIDg4MCAxMDcxSDgyMVYxMDEzSDg2N1YxMDI3Wk05NjUgOTcwSDEwMjJRMTAxNyA5ODIgMTAxNyAxMDAwVjEwNzBIMTA2NFYxMDAwUTEwNjQgOTgyIDEwNTkgOTcwSDExMTZRMTExMSA5ODIgMTExMSAxMDAwVjExODJRMTExMSAxMjAwIDExMTYgMTIxMEgxMDU5UTEwNjQgMTIwMCAxMDY0IDExODJWMTExMEgxMDE3VjExODJRMTAxNyAxMjAwIDEwMjIgMTIxMEg5NjVROTcwIDEyMDAgOTcwIDExODJWMTAwMFE5NzAgOTgyIDk2NSA5NzBaTTExNjQgOTY5SDEyOTlMMTI5NiAxMDEwSDEyMTZWMTA3MEgxMjc0UTEyNjkgMTA4OSAxMjc0IDExMDlIMTIxNVYxMTY4SDEyNzhRMTI5MCAxMTY4IDEzMDAgMTE1OUwxMjg4IDEyMTBIMTE2MVExMTY4IDExOTggMTE2OCAxMTgyTDExNzAgMTAwMFExMTcwIDk4MiAxMTY0IDk2OVpNMTM0NiA5NjlRMTQyMCA5NzAgMTQ4MCA5NjFRMTQ3NSA5ODUgMTQ3NyAxMDEwSDEzOThMMTM5NiAxMDcwSDE0NTNRMTQ0NyAxMDg5IDE0NTEgMTEwOUgxMzk1TDEzOTMgMTE2OEgxNDU2UTE0NjggMTE2OCAxNDc4IDExNTlRMTQ3MyAxMTg1IDE0NzUgMTIxMkwxMzM5IDEyMTBRMTM0NiAxMTk4IDEzNDYgMTE4MkwxMzUxIDEwMDBRMTM1MSA5ODIgMTM0NiA5NjlaTTE1MTMgOTYyUTE1OTUgOTYwIDE2NjUgOTQzUTE2NTcgOTcwIDE2NjAgOTk2SDE2MTNMMTYwNCAxMTgyUTE2MDMgMTIwMCAxNjA5IDEyMTZMMTU0OCAxMjEyUTE1NTUgMTE5OCAxNTU1IDExODJMMTU2MiA5OThRMTU0MCA5OTkgMTUxMSAxMDEwUTE1MTggOTg1IDE1MTMgOTYyWk0xNzExIDkwNVExNzk1IDg4NiAxODcyIDg0OUwxNzQ0IDExNzJIMTgxNFExODI4IDExNzIgMTg0MCAxMTUzUTE4MzEgMTE5MCAxODMzIDEyMzFMMTY2NyAxMjIxTDE3ODMgOTM1UTE3NDUgOTQxIDE3MDQgOTY0UTE3MTQgOTM1IDE3MTEgOTA1WiIvPjwvc3ZnPg==";
+function printDrop(c, bind){
+  const root = $("printRoot"), src = LOGO_SVG; root.innerHTML = `<style>${DROP_CSS}</style>`+dropForm(c, bind);
+  const ims = [...root.querySelectorAll(".plogo")]; ims.forEach(i=>{ i.src = src; });
+  const old = document.title; document.title = "TopSheetz drop-off agreement"+(c?" "+c.name.replace(/[^\p{L}\p{N} _.-]/gu,""):" blank");
+  window.addEventListener("afterprint", ()=>{ document.title = old; }, {once:true}); Promise.all(ims.map(i=>i.decode?i.decode().catch(()=>{}):0)).then(()=>window.print());
+}
+function dropDlg(c){
+  pinDlg(`<h2 style="margin-top:0">Print drop-off agreement</h2><p>${c?"Filled in with "+esc(c.name)+"’s details. The customer checks it, completes the rest and signs.":"A blank form to fill in by hand."}</p>
+    <div class="row"><button type="button" class="primary" id="dpTune">Tune only (1 page)</button><button type="button" id="dpBind">Tune and bindings (2 pages)</button><button type="button" id="pNo">Cancel</button></div>`, async ()=>{});
+  const go2 = b=>{ $("pinDlg").close(); printDrop(c, b); }; $("dpTune").onclick = ()=>go2(false); $("dpBind").onclick = ()=>go2(true);
+}
+
+/* ===================== FORMS TAB =====================
+   Prints the two paper agreements, and receives forms filled in by customers. The website does not send any yet: when it
+   does, the Google script adds each one to `forms` in the sync file and it arrives here with the next sync. Test forms
+   use the same route (normForm, mergeDb, sync) and never change a real customer's record. */
+const WANT = {din:"DIN adjustment ($10)", fit:"DIN adjustment with binding fitting ($20)", unsure:"Not sure", none:"No binding work"};
+const FTYPE = ["I (cautious)","II (moderate)","III (fast or aggressive)"];
+const liveForms = ()=> (db.forms||[]).slice().sort((a,b)=>b.at-a.at);
+const newForms = ()=> liveForms().filter(f=>!f.review);
+const formGear = s=> joinGear(s.gear.brand, s.gear.model);
+const inkSvg = d=> d ? `<svg class="ink" viewBox="0 0 300 90" role="img" aria-label="Signature"><path d="${esc(d)}"/></svg>` : "";
+function formBadge(){ const b = document.querySelector('nav.tabs [data-tab="forms"]'), n = newForms().length; let i = b.querySelector("i"); if(!i){ i = document.createElement("i"); b.append(i); } i.hidden = !n; i.textContent = n>9?"9+":n; b.setAttribute("aria-label", "Forms"+(n?", "+n+" new":"")); }
+function receiveForm(raw){ const f = normForm(raw); if(!f) return null; db.forms = db.forms||[]; if(db.forms.some(x=>x.id===f.id) || ((db.tomb||{}).forms||{})[f.id]) return null; db.forms.push(f); save(); formBadge(); return f; }
+let fill = null;   // the test form being filled in, or null
+function renderForms(){
+  formBadge(); if(fill) return; const el = $("v-forms");
+  if(state.fid){ const f = (db.forms||[]).find(x=>x.id===state.fid); if(f) return renderForm(el, f); state.fid = null; }
+  const F = liveForms(), a = active(), testers = F.some(f=>f.test) || db.customers.some(c=>c.test);
+  const li = f=>`<li class="pick" data-form="${esc(f.id)}"><b>${esc(f.name||"No name")}</b> ${f.test?'<span class="tag">test</span> ':""}${f.review?`<span class="tag">${f.review.saved?"saved to records":"reviewed"}</span>`:'<span class="tag badtag">new</span>'}
+      <div class="note">${[stamp(f.at), f.order?"Order "+esc(f.order):"", f.sets.length+(f.sets.length===1?" set":" sets")].filter(Boolean).join(" · ")}</div></li>`;
+  el.innerHTML = `
+  <div class="card"><h2>Print a form</h2>
+    <label><span>Fill in for</span><select id="fmWho"><option value="">Blank form</option>${db.customers.slice().sort((x,y)=>x.name.localeCompare(y.name)).map(c=>`<option value="${esc(c.id)}" ${a&&a.id===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label>
+    <h3>Drop-off agreement: tune only</h3><p class="note">One page. Says bindings are not covered.</p><button class="primary" data-fact="ptune">Print tune form</button>
+    <h3>Drop-off agreement: tune and bindings</h3><p class="note">Two pages. Adds skier, boot and binding details and the binding release for up to four sets. The release wording has not been approved by HEAD, a lawyer or your insurer.</p><button data-fact="pbind">Print tune and binding form</button>
+  </div>
+  <div class="card"><h2>Forms from customers</h2>
+    ${F.length?`<ul class="clean">${F.map(li).join("")}</ul>`:'<p class="note">No forms received yet.</p>'}
+    <p class="note">The website is not sending forms yet. When it does, they will arrive here through Google sync.</p></div>
+  <div class="card"><h2>Test the customer form</h2>
+    <p class="note">Fill in the form the way a customer would, or load ready-made examples. Test forms sync to your other devices, are marked “test”, and never change a real customer.</p>
+    <div class="row"><button class="primary" data-fact="fill">Fill in a test form</button><button data-fact="samples">Load 3 examples</button>${testers?'<button class="danger" data-fact="wipe">Clear all test data</button>':""}</div></div>`;
+}
+/* ---- one received form ---- */
+function formPeople(f){   // sets for the same skier are saved together
+  const P = []; f.sets.forEach((s,i)=>{ const n = s.skier.name || f.name, p = P.find(x=>bare(x.name)===bare(n)); p ? p.sets.push(i) : P.push({name:n, sets:[i]}); }); return P;
+}
+function formMatch(f, p){   // likely records for this skier, best first; sure = safe to preselect
+  const mail = c=> f.email && (c.email||"").toLowerCase()===(f.test ? f.email+".test" : f.email), tel = v=>(v||"").replace(/\D/g,"").slice(-10), phone = c=> tel(f.phone).length===10 && tel(c.phone)===tel(f.phone);
+  const ord = c=> !!f.order && (c.orders||[]).some(o=>o.name===f.order), nm = c=> bare(String(c.name).replace(/^TEST /,""))===bare(p.name);
+  return db.customers.filter(c=>!!c.test===!!f.test).map(c=>({c, sure:nm(c)&&(mail(c)||phone(c)||ord(c)), any:nm(c)||mail(c)||phone(c)||ord(c)})).filter(x=>x.any).sort((a,b)=>b.sure-a.sure || a.c.name.localeCompare(b.c.name));
+}
+// Differences between the form and the record. Empty fields are filled; a value already on file changes only if ticked.
+function formDiffs(f, p, c){
+  const D = [], sk = (c&&c.skier)||{}, bt = (c&&c.boots)||{}, S = p.sets.map(i=>f.sets[i]), pick = g=>{ for(const s of S){ const v = g(s); if(!blank(v)) return v; } return null; };
+  const add = (key,label,now,v,def,show)=>{ if(blank(v)) return; const same = !blank(now) && String(now).toLowerCase()===String(v).toLowerCase(); if(same) return; const w = show||(x=>x); D.push({key,label,v,fill:blank(now),from:blank(now)?"":w(now),to:w(v),def}); };
+  add("weightLb","Weight",skLb(sk),pick(s=>s.skier.weightLb),true,x=>x+" lb"); add("heightIn","Height",skIn(sk),pick(s=>s.skier.heightIn),true,ftIn); add("age","Age",sk.age,pick(s=>s.skier.age),true);
+  add("type","Skier type",sk.type,pick(s=>s.skier.type),true,x=>FTYPE[x]||typeName(x)); add("bsl","Boot sole length",sk.bsl,pick(s=>s.boots.bsl),false,x=>x+" mm");
+  [["brand","Boot brand"],["model","Boot model"],["size","Boot size"],["sole","Boot sole type"]].forEach(([k,l])=>add("b_"+k,l,bt[k],pick(s=>s.boots[k]),false));
+  if(!f.test || c){ add("phone","Phone",c&&c.phone,f.phone,false); if(bare(p.name)===bare(f.name)) add("address","Address",c&&c.address,f.address,false); }
+  p.sets.forEach(i=>{ const s = f.sets[i], g = formGear(s); if(!g) return; const cur = c ? gearList(c).find(x=>kitKey(x.gear)===kitKey(g)) : null;
+    if(!cur){ D.push({key:"g"+i,label:"Set "+(i+1),v:g,fill:true,from:"",to:"adds "+[g,s.gear.length&&s.gear.length+(/^\d+$/.test(s.gear.length)?" cm":""),s.gear.binding].filter(Boolean).join(" · "),def:true}); return; }
+    add("gb"+i,"Set "+(i+1)+" binding",cur.binding,s.gear.binding,false); add("gl"+i,"Set "+(i+1)+" length",((c.kit||{})[kitKey(g)]||{}).size,s.gear.length,false); });
+  return D;
+}
+function diffHtml(f, pi, cid){
+  const p = formPeople(f)[pi], c = db.customers.find(x=>x.id===cid)||null, D = formDiffs(f, p, c), chg = D.filter(d=>!d.fill), add = D.filter(d=>d.fill);
+  return (c && chg.length ? `<p class="note" style="margin:.6rem 0 .2rem">Different from the record. Tick what should change:</p>`+chg.map(d=>`<label class="check"><input type="checkbox" data-p="${pi}" data-k="${d.key}" ${d.def?"checked":""}> <span>${esc(d.label)}: ${esc(d.from)} → <b>${esc(d.to)}</b></span></label>`).join("") : "")
+    + (c ? `<p class="note">${add.length?"Fills in: "+add.map(d=>esc(d.label)+" "+esc(d.to)).join("; ")+".":chg.length?"":"Everything on the form already matches this record."}</p>` : `<p class="note">Creates a new record for ${esc(p.name||"this skier")}${f.test?", marked TEST":""}.</p>`);
+}
+function renderForm(el, f){
+  const row = (l,v)=>`<div><span class="k">${l}</span>${v?esc(v):'<span class="diff">Not given</span>'}</div>`, P = formPeople(f), done = f.review;
+  el.innerHTML = `<div class="row" style="margin-bottom:.6rem"><button data-fact="back">All forms</button></div>
+  <div class="card"><h2>${esc(f.name||"No name")} ${f.test?'<span class="tag">test</span>':""}</h2>
+    <p class="note">${[f.phone,f.email,f.address].filter(Boolean).map(esc).join(" · ")||"No contact details"}</p>
+    <p class="note">Received ${esc(stamp(f.at))}${f.order?" · Order "+esc(f.order):""}${f.wording?" · Agreement "+esc(f.wording):""}</p></div>
+  ${f.sets.map((s,i)=>{ const gaps = formGaps(s), un = formUnsigned(s), k = s.skier, a = s.sign, off = s.board || s.service==="none";
+    return `<div class="card"><h2>Set ${i+1}${formGear(s)?": "+esc(formGear(s)):""}</h2>
+      <p>${s.board?"Snowboard-NA":esc(WANT[s.service])}</p>
+      ${un?`<div class="warn"><strong>Not fully signed: ${esc(un)}.</strong> Do the tune only until this is signed.</div>`:""}
+      ${gaps.length?`<div class="warn">Confirm in person: ${esc(gaps.join(", "))}.</div>`:""}
+      ${!off && k.weightLb && k.weightLb<48 && k.type===2?'<div class="warn">Skier type III is not used under 48 lb. Ask them to choose type I or II.</div>':""}
+      <div class="kv">${row("Skier or rider",k.name)}${off?"":row("Age",k.age)+row("Weight",k.weightLb&&k.weightLb+" lb")+row("Height",k.heightIn&&ftIn(k.heightIn))+row("Skier type",k.type==null?"":FTYPE[k.type])
+        +row("Boots",[s.boots.brand,s.boots.model,s.boots.size].filter(Boolean).join(" "))+row("Boot sole length",s.boots.bsl&&s.boots.bsl+" mm")+row("Boot sole type",s.boots.sole)+row("Binding",s.gear.binding)}${row("Length",s.gear.length)}</div>
+      ${s.damage?`<p class="note"><b>Damage or past problems:</b> ${esc(s.damage)}</p>`:""}${s.reason?`<p class="note"><b>What they need:</b> ${esc(s.reason)}</p>`:""}
+      ${!off && (a.name||a.guardian)?`<p class="note">Signed by ${esc(a.name||"–")}, initials ${esc(a.init1||"–")} / ${esc(a.init2||"–")}</p>${inkSvg(a.ink)}${a.guardian?`<p class="note">Parent or guardian: ${esc(a.guardian)}</p>${inkSvg(a.gink)}`:""}`:""}</div>`; }).join("")}
+  ${(()=>{ const n = k=>f.sets.filter(s=>!s.board && s.service===k).length, a = n("din"), b = n("fit"), u = n("unsure"); if(!a && !b && !u) return "";
+    return `<div class="card"><h2>Binding fees</h2><p>${[a?a+" × DIN adjustment $"+a*10:"", b?b+" × DIN with binding fitting $"+b*20:"", u?u+" to decide with the customer":""].filter(Boolean).join(", ")}</p>
+      <p class="note">Planned for the website: charged when the order is fulfilled. If you can’t work on a binding, remove its fee from the order before you fulfill it.</p>${f.order && !f.test?`<a class="olink" href="${esc(orderUrl({name:f.order}))}" target="_blank" rel="noopener">Open ${esc(f.order)} in Shopify ↗</a>`:""}</div>`; })()}
+  ${done?`<div class="card"><h2>${done.saved?"Saved to records":"Reviewed"}</h2><p class="note">${esc(stamp(done.at))}. The form is kept as it was received.</p>
+      <div class="row">${[...new Set(Object.values(done.links))].map(id=>db.customers.find(c=>c.id===id)).filter(Boolean).map(c=>`<button data-fcust="${esc(c.id)}">Open ${esc(c.name)}</button>`).join("")}<button data-fact="reopen">Review again</button></div></div>`
+  :`<div class="card"><h2>Save to customer records</h2>
+      ${P.map((p,pi)=>{ const M = formMatch(f,p), pre = M.length && M[0].sure ? M[0].c.id : ""; return `<div style="margin-bottom:.9rem"><label><span>${esc(p.name||"Unnamed skier")} (set ${p.sets.map(i=>i+1).join(", ")})</span><select data-fmatch="${pi}"><option value="">New customer</option>${M.map(m=>`<option value="${esc(m.c.id)}" ${m.c.id===pre?"selected":""}>${esc(m.c.name)}${m.c.phone?" · "+esc(m.c.phone):""}</option>`).join("")}</select></label><div data-fdiff="${pi}">${diffHtml(f,pi,pre)}</div></div>`; }).join("")}
+      <div class="row"><button class="primary" data-fact="save">Save to records</button><button data-fact="skip">Mark reviewed only</button></div></div>`}
+  ${f.test?'<button class="danger" data-fact="del">Delete this test form</button>':""}`;
+}
+function saveForm(f){
+  const links = {}, now = Date.now(), P = formPeople(f);
+  if(P.some(p=>!p.name)){ toast("A skier has no name. Mark the form reviewed and add them by hand."); return; }
+  P.forEach((p,pi)=>{
+    const sel = document.querySelector(`[data-fmatch="${pi}"]`).value; let c = db.customers.find(x=>x.id===sel && !!x.test===!!f.test);
+    const on = k=>{ const b = document.querySelector(`input[data-p="${pi}"][data-k="${k}"]`); return !b || b.checked; };
+    const D = formDiffs(f, p, c).filter(d=>d.fill || on(d.key));
+    if(!c){ c = {id:uid(), name:(f.test?"TEST ":"")+p.name, phone:f.phone, email:f.email?(f.test?f.email+".test":f.email):"", address:f.address, notes:"", skier:{}, gearList:[], services:[], orders:[], ...(f.test?{test:true}:{})}; db.customers.push(c); }
+    const sk = c.skier = {...(c.skier||{})}; if(blank(sk.weightLb) && skLb(sk)) sk.weightLb = skLb(sk); if(blank(sk.heightIn) && skIn(sk)) sk.heightIn = skIn(sk);
+    const L = gearList(c).map(g=>({...g}));
+    D.forEach(d=>{ const m = /^(gb|gl|g)(\d+)$/.exec(d.key);
+      if(m){ const s = f.sets[+m[2]], g = formGear(s), key = kitKey(g); let cur = L.find(x=>kitKey(x.gear)===key);
+        if(!cur){ cur = {kind:s.board?"board":"ski", gear:g, binding:s.gear.binding, style:""}; L.push(cur); }
+        if(m[1]==="gb") cur.binding = d.v; if(m[1]==="gl" || (m[1]==="g" && s.gear.length)) c.kit = {...(c.kit||{}), [key]:{...((c.kit||{})[key]||{}), size:s.gear.length}}; }
+      else if(d.key.startsWith("b_")) c.boots = {...(c.boots||{}), [d.key.slice(2)]:d.v};
+      else if(d.key==="phone"||d.key==="address") c[d.key] = d.v; else sk[d.key] = d.v; });
+    c.gearList = L; selectGear(c, c.gearSel||0); c.updatedAt = now; p.sets.forEach(i=>{ links[i] = c.id; });
+  });
+  f.review = {at:now, saved:true, links}; f.updatedAt = now; save(); chip();
+  if(Object.values(links).includes(state.activeId)) toast("Saved. Put this customer on the bench again to refill the tools."); else toast("Saved to customer records");
+  renderForms(); scrollTop(0);
+}
+function custForms(c){ const L = liveForms().filter(f=>f.review && Object.values(f.review.links).includes(c.id)); if(!L.length) return "";
+  return `<div class="card"><h2>Customer forms</h2><ul class="clean">${L.map(f=>`<li class="pick" data-cform="${esc(f.id)}"><b>${esc(stamp(f.at))}</b>${f.order?" · Order "+esc(f.order):""}${f.sets.map((s,i)=>f.review.links[i]===c.id?`<div class="note">Set ${i+1}: ${s.board?"Snowboard-NA":esc(WANT[s.service])}${formUnsigned(s)?" · not fully signed":""}${s.damage?" · "+esc(s.damage):""}</div>`:"").join("")}</li>`).join("")}</ul></div>`; }
+/* ---- test form, filled in the way a customer would ---- */
+const TEST_WORDING = "draft 4";
+function startFill(){ fill = {n:1}; const el = $("v-forms");
+  el.innerHTML = `<div class="row" style="margin-bottom:.6rem"><button data-fact="unfill">Cancel test</button></div>
+  <div class="card"><p class="tag">Test form: customers cannot see this</p><h2>Info required for your upcoming appointment</h2><p>Please fill this out to the best of your knowledge.</p>
+    <div class="grid"><label><span>Full name *</span><input id="tfName" autocomplete="off"></label><label><span>Phone *</span><input id="tfPhone" type="tel" autocomplete="off"></label><label><span>Email</span><input id="tfEmail" type="email" autocomplete="off"></label><label><span>Order number</span><input id="tfOrder" placeholder="e.g. #1050" autocomplete="off"></label>
+    <label style="grid-column:1/-1"><span>Address, if different from your booking</span><input id="tfAddr" autocomplete="off"></label></div></div>
+  <div id="tfSets"></div>
+  <div class="row" style="margin-bottom:1rem"><button data-fact="addset">Add another set of gear</button></div>
+  <div class="card"><div id="tfErr" class="warn" role="alert" hidden></div><button class="primary" data-fact="send" style="width:100%">Submit test form</button><p class="note">Required fields can be left empty here, so you can see how a form with gaps arrives.</p></div>`;
+  addSet(); scrollTop(0);
+}
+function addSet(){ const i = fill.n++, d = document.createElement("div"); d.className = "card"; d.dataset.set = i; const t = (id,l,x)=>`<label><span>${l}</span><input id="t${i}_${id}" autocomplete="off" ${x||""}></label>`;
+  d.innerHTML = `<h2>Set ${i}</h2>
+    <label><span>Service for this set *</span><select id="t${i}_svc"><option value="din">DIN adjustment, $10</option><option value="fit">DIN adjustment with binding fitting, $20</option><option value="unsure">Not sure, please advise</option><option value="none">This set doesn’t need a binding adjustment</option><option value="board">Snowboard-NA</option></select></label>
+    <p class="note">I’ll confirm I can work on your bindings once I’ve seen them. If I can’t, you won’t be charged for the adjustment.</p>
+    <h3>Skis or board</h3><div class="grid">${t("gb","Brand")}${t("gm","Model")}${t("gl","Length (cm)",'inputmode="numeric"')}<label data-ski><span>Binding brand and model</span><input id="t${i}_bind" autocomplete="off"></label></div>
+    <h3>Skier or rider</h3>${i>1?`<button type="button" data-same="${i}">Same skier as Set 1</button>`:""}<div class="grid">${t("name","Full name *")}</div>
+    <div data-ski><div class="grid" style="margin-top:.6rem">${t("age","Age *",'type="number" inputmode="numeric"')}${t("lb","Weight (lb) *",'type="number" inputmode="decimal"')}<label><span>Height (ft and in) *</span><div class="row" style="flex-wrap:nowrap"><input id="t${i}_ft" type="number" inputmode="numeric" placeholder="ft" aria-label="Height, feet"><input id="t${i}_in" type="number" inputmode="decimal" placeholder="in" aria-label="Height, inches"></div></label>
+      <label style="grid-column:1/-1"><span>Skier type * (your choice)</span><select id="t${i}_type"><option value="">Choose one</option><option value="0">I: cautious. Lower settings, more likely to release by accident</option><option value="1">II: moderate. Average settings for most recreational skiers</option><option value="2">III: fast or aggressive. Higher settings, less likely to release in a fall</option></select></label></div>
+      <h3>Boots</h3><div class="grid">${t("bb","Brand")}${t("bm","Model")}${t("bs","Size")}${t("bsl","Sole length (mm), stamped on the heel",'type="number" inputmode="numeric"')}${t("sole","Sole type, if known")}</div>
+      <label style="margin-top:.6rem"><span>What do you need? (new boots, setting check, weight change)</span><input id="t${i}_why" autocomplete="off"></label></div>
+    <label style="margin-top:.6rem"><span>Known damage or past release problems</span><textarea id="t${i}_dmg"></textarea></label>
+    <div data-ski><h3>Agreement</h3>
+      <p class="note"><b>Release of liability.</b> The details I gave on this form are accurate to the best of my knowledge. I have been warned that skiing and snowboarding carry risks of injury, and I accept those risks. To the fullest extent allowed by law, I release TopSheetz, and the maker and distributor of my bindings, from liability for injury, loss or damage from using this equipment. TopSheetz gives no warranty beyond the binding maker’s own.</p>${t("i1","Initials *",'maxlength="6"')}
+      <p style="margin-top:.8rem"><b>I understand that bindings will not release or hold in every situation, cannot prevent every injury and do not guarantee my safety.</b></p>${t("i2","Initials *",'maxlength="6"')}
+      <p class="note" style="margin-top:.8rem"><b>About the work.</b> TopSheetz will inspect my equipment first and may decline work it can’t do safely. My settings will be based on the details I gave and any confirmed with me in person. I will check the settings and sign again when my gear is returned.</p>
+      <label class="check"><input type="checkbox" id="t${i}_ok"> <span>I have read and agree *</span></label>
+      ${t("sn","Skier’s full name *")}${padHtml(i,"ink","Skier’s signature *")}
+      <p class="note">If the skier is under 18, a parent or guardian signs too.</p>${t("gn","Parent or guardian’s full name")}${padHtml(i,"gink","Parent or guardian’s signature")}</div>`;
+  $("tfSets").append(d); d.querySelectorAll("canvas").forEach(wirePad);
+  $(`t${i}_svc`).onchange = e=>{ const off = e.target.value==="board"||e.target.value==="none"; d.querySelectorAll("[data-ski]").forEach(x=>{ x.hidden = off; }); };
+}
+const padHtml = (i,k,l)=>`<div style="margin-top:.6rem"><span class="note">${l}</span><canvas class="pad" id="t${i}_${k}" width="600" height="180" aria-label="${l.replace(" *","")}. Draw with a finger or mouse."></canvas><button type="button" class="link" data-clear="t${i}_${k}">Clear signature</button></div>`;
+function wirePad(cv){ const g = cv.getContext("2d"); cv.path = ""; g.lineWidth = 4; g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#0E1B2E"; let on = false, last = null;
+  const at = e=>{ const r = cv.getBoundingClientRect(); return [Math.max(0,Math.min(300,(e.clientX-r.left)/r.width*300)), Math.max(0,Math.min(90,(e.clientY-r.top)/r.height*90))].map(v=>Math.round(v*2)/2); };
+  cv.onpointerdown = e=>{ e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(x){} on = true; last = at(e); cv.path += `M${last[0]} ${last[1]}`; };
+  cv.onpointermove = e=>{ if(!on || cv.path.length>19000) return; const p = at(e); if(Math.hypot(p[0]-last[0],p[1]-last[1])<1.5) return; cv.path += `L${p[0]} ${p[1]}`; g.beginPath(); g.moveTo(last[0]*2,last[1]*2); g.lineTo(p[0]*2,p[1]*2); g.stroke(); last = p; };
+  cv.onpointerup = cv.onpointercancel = ()=>{ on = false; if(!cv.path.includes("L")){ cv.path = ""; } };
+}
+function readFill(){   // the exact shape the website will send
+  const v = id=> $(id).value.trim(), sets = [...document.querySelectorAll("#tfSets [data-set]")].map(d=>{ const i = d.dataset.set, x = k=>v(`t${i}_${k}`), svc = x("svc"), board = svc==="board", off = board||svc==="none", hi = (num(x("ft"))||0)*12+(num(x("in"))||0);
+    const base = {service:board?"none":svc, board, gear:{brand:x("gb"), model:x("gm"), length:x("gl"), binding:off?"":x("bind")}, damage:x("dmg")};
+    return off ? {...base, skier:{name:x("name")}, boots:{}, reason:"", sign:{}} : {...base, skier:{name:x("name"), age:num(x("age")), weightLb:num(x("lb")), heightIn:hi||null, type:x("type")===""?null:+x("type")},
+      boots:{brand:x("bb"), model:x("bm"), size:x("bs"), bsl:num(x("bsl")), sole:x("sole")}, reason:x("why"),
+      sign:{agree:$(`t${i}_ok`).checked, init1:x("i1"), init2:x("i2"), name:x("sn"), ink:$(`t${i}_ink`).path, guardian:x("gn"), gink:$(`t${i}_gink`).path}}; });
+  return {id:"test-"+uid(), at:Date.now(), test:true, wording:TEST_WORDING, order:v("tfOrder"), name:v("tfName"), phone:v("tfPhone"), email:v("tfEmail"), address:v("tfAddr"), sets};
+}
+function sampleForms(){ const ink = "M20 60L45 25L60 62L85 30L100 58L130 40L160 55L200 35L240 50", sign = (n,g)=>({agree:true, init1:"AB", init2:"AB", name:n, ink, guardian:g||"", gink:g?ink:""}), now = Date.now(), id = ()=>"test-"+uid();
+  const one = (name,k,boots,gear,service,sg,x)=>({service, board:false, skier:{name,...k}, boots, gear, damage:"", reason:"", sign:sg, ...x});
+  return [
+    {id:id(), at:now, test:true, wording:TEST_WORDING, order:"#TEST1", name:"Alex Complete", phone:"613-555-0101", email:"alex@example.com", address:"12 Sample Road, Deep River, ON", sets:[one("Alex Complete",{age:40,weightLb:180,heightIn:72,type:1},{brand:"Salomon",model:"S/Pro 100",size:"27.5",bsl:315,sole:"GripWalk"},{brand:"Head",model:"Supershape e-Rally",length:"170",binding:"Tyrolia PRD 12"},"din",sign("Alex Complete"),{reason:"New boots"})]},
+    {id:id(), at:now-6e4, test:true, wording:TEST_WORDING, order:"#TEST2", name:"Jamie Family", phone:"613-555-0102", email:"jamie@example.com", address:"", sets:[one("Jamie Family",{age:38,weightLb:150,heightIn:66,type:0},{brand:"Lange",model:"RX 90",size:"25.5",bsl:297,sole:""},{brand:"Rossignol",model:"Experience 78",length:"160",binding:"Look Xpress 10"},"fit",sign("Jamie Family")), one("Robin Family",{age:10,weightLb:70,heightIn:54,type:0},{brand:"",model:"",size:"22.5",bsl:267,sole:""},{brand:"K2",model:"Indy",length:"124",binding:"Marker FDT 4.5"},"din",sign("Robin Family","Jamie Family"),{damage:"Left heel popped off twice last season"}), {service:"none", board:true, skier:{name:"Jamie Family"}, boots:{}, gear:{brand:"Burton",model:"Custom",length:"158",binding:""}, damage:"Core shot near tail", reason:"", sign:{}}]},
+    {id:id(), at:now-12e4, test:true, wording:TEST_WORDING, order:"#TEST3", name:"Casey Gaps", phone:"613-555-0103", email:"casey@example.com", address:"", sets:[one("Casey Gaps",{age:15,weightLb:null,heightIn:67,type:2},{brand:"Nordica",model:"",size:"26.5",bsl:null,sole:""},{brand:"Atomic",model:"Redster",length:"",binding:""},"unsure",{agree:true,init1:"CG",init2:"",name:"Casey Gaps",ink,guardian:"",gink:""},{reason:"Not sure what I need"})]}];
+}
+function clearTests(all){ const F = (db.forms||[]).filter(f=>f.test), C = db.customers.filter(c=>c.test);
+  if(!confirm("Clear "+F.length+" test form"+(F.length===1?"":"s")+" and "+C.length+" test customer"+(C.length===1?"":"s")+(C.length?" ("+C.map(c=>c.name).join(", ")+"), including their service records":"")+"? Real customers are not touched.")) return;
+  F.forEach(f=>tomb("forms", f.id)); C.forEach(c=>tomb("customers", c.id)); db.forms = (db.forms||[]).filter(f=>!f.test); db.customers = db.customers.filter(c=>!c.test);
+  if(!hasCust(state.activeId) && state.activeId){ state.activeId = null; clearBench(); } if(!hasCust(state.openId)){ state.openId = null; state.form = null; svcCtx = null; } state.fid = null; save(); chip(); renderForms(); toast("Test data cleared"); }
+$("v-forms").addEventListener("change", e=>{ const m = e.target.dataset.fmatch; if(m!=null){ const f = db.forms.find(x=>x.id===state.fid); document.querySelector(`[data-fdiff="${m}"]`).innerHTML = diffHtml(f, +m, e.target.value); } });
+$("v-forms").addEventListener("click", e=>{
+  const b = e.target.closest("[data-fact],[data-form],[data-fcust],[data-same],[data-clear]"); if(!b) return; const f = (db.forms||[]).find(x=>x.id===state.fid), d = b.dataset;
+  if(d.form){ state.fid = d.form; renderForms(); return scrollTop(0); }
+  if(d.fcust){ state.form = null; svcCtx = null; state.openId = d.fcust; state.scroll.customers = 0; return go("customers"); }
+  if(d.same){ ["name","age","lb","ft","in","type","bb","bm","bs","bsl","sole"].forEach(k=>{ $(`t${d.same}_${k}`).value = $("t1_"+k).value; }); return toast("Skier and boots copied from Set 1"); }
+  if(d.clear){ const c = $(d.clear); c.path = ""; c.getContext("2d").clearRect(0,0,c.width,c.height); return; }
+  const who = ()=>db.customers.find(c=>c.id===$("fmWho").value)||null;
+  switch(d.fact){
+    case "ptune": return printDrop(who(), false);
+    case "pbind": return printDrop(who(), true);
+    case "back": state.fid = null; renderForms(); return scrollTop(0);
+    case "fill": return startFill();
+    case "unfill": if(confirm("Leave this test form? What you typed is not kept.")){ fill = null; renderForms(); scrollTop(0); } return;
+    case "addset": if(document.querySelectorAll("#tfSets [data-set]").length>=10) return toast("Ten sets is the most one form can hold."); return addSet();
+    case "send": { const er = $("tfErr"); let r = null; try{ r = receiveForm(JSON.parse(JSON.stringify(readFill()))); }catch(x){} if(!r){ er.hidden = false; er.textContent = "The form could not be read. Nothing was saved."; return; } fill = null; state.fid = r.id; renderForms(); scrollTop(0); return toast("Test form received"); }
+    case "samples": sampleForms().forEach(s=>receiveForm(JSON.parse(JSON.stringify(s)))); renderForms(); return toast("3 example forms received");
+    case "wipe": return clearTests();
+    case "save": return saveForm(f);
+    case "skip": f.review = {at:Date.now(), saved:false, links:{}}; f.updatedAt = Date.now(); save(); renderForms(); return toast("Marked as reviewed. No customer record changed.");
+    case "reopen": delete f.review; f.review = undefined; f.updatedAt = Date.now(); save(); renderForms(); return;
+    case "del": if(confirm("Delete this test form?")){ tomb("forms", f.id); db.forms = db.forms.filter(x=>x.id!==f.id); state.fid = null; save(); renderForms(); scrollTop(0); } return;
+  }
+});
+$("v-customers").addEventListener("click", e=>{ const b = e.target.closest("[data-cform]"); if(b && !fill){ state.fid = b.dataset.cform; state.scroll.forms = 0; go("forms"); } });
+
 function recHistory(s){
   if(!isLocked(s)) return ""; const r = s.rd, f = r.fin, ts = testState(r, s.issues||[]), st = s.voided?"Void":s.kind==="board"?"":"DIN adjustment: "+(didAdj(r)?"done":"not done")+" · Release test: "+ts.toLowerCase();
   return `<p class="note">${st?`<span class="tag ${s.voided||ts==="FAIL"||ts==="INCOMPLETE"?"badtag":""}">${st}</span> `:""}${esc(s.no)} · signed by ${esc(s.sign.name)}, ${esc(stamp(s.sign.at))}${(s.amend||[]).length?` · amended ${s.amend.length}×`:""}</p>
@@ -1720,6 +2082,7 @@ $("v-customers").addEventListener("click", e=>{
     case "data": return go("data");
     case "back": state.openId=null; return renderCustomers();
     case "cancel": state.form = null; svcCtx = null; return renderCustomers();
+    case "drop": return dropDlg(c||null);
     case "edit": return customerForm(c);
     case "svc": return serviceForm(c,null);
     case "bench": {
@@ -2145,7 +2508,7 @@ function download(name, text, type){
 // Transfer file: phones get the share sheet (pick Drive, Files, Nearby Share, email); computers get a Save As box.
 // Falls back to a plain download, and always says where the file went.
 async function exportTransfer(){
-  const base = "topsheetz-transfer-"+today(), text = JSON.stringify({app:"topsheetz-bench", v:1, exported:new Date().toISOString(), customers:db.customers, shop:db.shop});
+  const base = "topsheetz-transfer-"+today(), text = JSON.stringify({app:"topsheetz-bench", v:1, exported:new Date().toISOString(), customers:db.customers, shop:db.shop, forms:db.forms||[]});
   const msg = (html, warn)=>{ const m = $("zMsg"); if(m) m.innerHTML = `<div class="${warn?"warn":"note"}" style="margin:.6rem 0 0">${html}</div>`; };
   const phone = window.matchMedia && matchMedia("(pointer:coarse)").matches;
   if(phone && navigator.share && window.File){
@@ -2217,7 +2580,7 @@ function renderData(){
       save(); renderData(); toast(u+" orders linked, "+a+" new customers");
     } else toast("That file does not look like a Shopify customer or order export.");
   });
-  $("zWipe").onclick = ()=>{ if(confirm("Erase every customer and service record on this device? Save a transfer file first if you need a copy."+(Sync.on()?" Google sync will be turned off here; the copy in Google Drive is kept.":""))){ Sync.off(); db.customers=[]; db.tomb={}; delete db.techs; delete db.shop; state.activeId=state.openId=null; clearBench(); save(); chip(); renderData(); toast("Records erased"); } };
+  $("zWipe").onclick = ()=>{ if(confirm("Erase every customer and service record on this device? Save a transfer file first if you need a copy."+(Sync.on()?" Google sync will be turned off here; the copy in Google Drive is kept.":""))){ Sync.off(); db.customers=[]; db.tomb={}; delete db.forms; state.fid=null; fill=null; delete db.techs; delete db.shop; state.activeId=state.openId=null; clearBench(); save(); chip(); renderData(); toast("Records erased"); } };
 }
 
 /* ===================== START ===================== */
@@ -2265,7 +2628,7 @@ Object.keys(RESULT).forEach(k=>{ const R = RESULT[k];
   }
   if(!state.form) renderCustomers();
 })();
-chip(); go(state.tab);
+chip(); formBadge(); go(state.tab);
 Sync.load(); paintSync();
 $("syncBtn").onclick = ()=>Sync.run(true);
 if(Sync.on()) Sync.run(false);

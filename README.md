@@ -6,3 +6,6 @@ No customer data is stored in this repository. Records live on the shop's device
 
 ## Service records
 New services are signed with a technician PIN and locked; changes become amendments. The spreadsheet and print layout both come from `tools/build_form.py`: edit it and run `python3 tools/build_form.py` to rebuild the form block in `index.html`. PINs are stored only as salted hashes, in the synced data, never in this repository or in transfer files.
+
+## Forms
+The Forms tab prints the drop-off agreements and receives customer forms. Received forms live under `forms` in the sync file; `normForm` in `index.html` defines the accepted shape and rebuilds every form from known fields. The website does not send forms yet.
