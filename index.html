@@ -344,7 +344,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.28.0";
+const APP_VERSION = "1.28.1";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -1552,11 +1552,15 @@ async function exportToDrive(c, list, whole){
   if(!Sync.ready()) throw new Error("Google is not set up in this app."); if(navigator.onLine===false) throw new Error("You are offline. Connect to the internet and try again.");
   if(!Sync.hasToken()) await Sync.signIn();
   const DIR = "application/vnd.google-apps.folder", api = "https://www.googleapis.com/drive/v3/files", bad = r=>{ if(!r.ok) throw new Error("Google Drive replied "+r.status+"."); return r.json(); };
-  const mk = async (name, parent)=> bad(await Sync.api(api+"?fields=id,webViewLink", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name, mimeType:DIR, ...(parent?{parents:[parent]}:{})})}));
-  const top = "TopSheetz Bench exports", q = encodeURIComponent(`name='${top}' and mimeType='${DIR}' and trashed=false`), found = await bad(await Sync.api(api+"?fields=files(id)&q="+q)), root = found.files && found.files[0] ? found.files[0].id : (await mk(top)).id;
-  const clean = v=>String(v||"").normalize("NFC").replace(/[^\p{L}\p{N} _.-]/gu,"").replace(/ +/g," ").trim(), d = new Date(), dir = await mk(clean(c.name)+" "+today()+" "+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0"), root);
+  const mk = async (name, parent, props)=> bad(await Sync.api(api+"?fields=id,webViewLink", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name, mimeType:DIR, ...(parent?{parents:[parent]}:{}), ...(props?{appProperties:props}:{})})}));
+  const lit = v=>"'"+String(v).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'", find = async q=>{ const r = await bad(await Sync.api(api+"?fields=files(id,webViewLink)&q="+encodeURIComponent(q+" and mimeType='"+DIR+"' and trashed=false"))); return (r.files||[])[0]||null; };
+  const top = "TopSheetz Bench exports", root = (await find("name="+lit(top)) || await mk(top)).id, d = new Date();
+  // One folder per customer, found again by the customer's record id, so two people with the same name never share one.
+  const clean = v=>String(v||"").normalize("NFC").replace(/[^\p{L}\p{N} _.-]/gu,"").replace(/ +/g," ").trim(), at = today()+" "+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+" ";
+  let dir = await find("appProperties has { key='benchCustomer' and value="+lit(c.id)+" }");
+  if(!dir){ const base = clean(c.name)||"Customer"; let name = base; for(let i=2; i<50 && await find("name="+lit(name)+" and "+lit(root)+" in parents"); i++) name = base+" ("+i+")"; dir = await mk(name, root, {benchCustomer:c.id}); }
   const data = {app:"topsheetz-bench-export", exported:d.toISOString(), customer:whole ? c : {...c, services:list}, forms:whole ? formsOnlyOf(c) : []};
-  const files = [["Record.txt", new Blob(["\ufeff"+recordText(c,list)],{type:"text/plain"})], ["Full data.json", new Blob([JSON.stringify(data,null,1)],{type:"application/json"})], ...list.filter(isLocked).map(s=>[recFile(s), new Blob([recXlsx(s)],{type:XLSX})])];
+  const files = [[at+"Record.txt", new Blob(["\ufeff"+recordText(c,list)],{type:"text/plain"})], [at+"Full data.json", new Blob([JSON.stringify(data,null,1)],{type:"application/json"})], ...list.filter(isLocked).map(s=>[at+recFile(s), new Blob([recXlsx(s)],{type:XLSX})])];
   for(const [name,blob] of files){ const b = "tsb"+uid().replace(/\W/g,""), meta = JSON.stringify({name, parents:[dir.id]});
     const body = new Blob(["--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+meta+"\r\n--"+b+"\r\nContent-Type: "+blob.type+"\r\n\r\n", blob, "\r\n--"+b+"--"]);
     const r = await bad(await Sync.api("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,size", {method:"POST", headers:{"Content-Type":"multipart/related; boundary="+b}, body}));
@@ -1575,7 +1579,7 @@ function deleteFlow(cid, sid){   // sid: one service; without it, the whole cust
   $("xDone").onclick = ()=>deleteSign(c, s, {how:"stated"});
   $("xDrive").onclick = async ()=>{ const b = $("xDrive"), m = $("xMsg"), here = ()=>b.isConnected && $("pinDlg").open; b.disabled = $("xDone").disabled = true; m.className = "note"; m.textContent = "Exporting to Google Drive…";
     try{ const r = await exportToDrive(c, list, !s); if(!here()) return toast("Export saved to Google Drive"); const ex = {how:"drive", url:r.url};
-      m.innerHTML = `Saved ${r.n} files to Google Drive, in “TopSheetz Bench exports”.${r.url?` <a href="${esc(r.url)}" target="_blank" rel="noopener">Open the folder ↗</a>`:""}`; b.disabled = false; b.textContent = "Continue"; b.onclick = ()=>deleteSign(c, s, ex); $("xDone").hidden = true; }
+      m.innerHTML = `Saved ${r.n} files to ${esc(c.name)}’s folder in Google Drive, under “TopSheetz Bench exports”.${r.url?` <a href="${esc(r.url)}" target="_blank" rel="noopener">Open the folder ↗</a>`:""}`; b.disabled = false; b.textContent = "Continue"; b.onclick = ()=>deleteSign(c, s, ex); $("xDone").hidden = true; }
     catch(e){ if(!here()) return; m.className = "warn"; m.textContent = "Export failed: "+(e.message==="signin"?"Google needs you to sign in again. Tap Export to Drive once more.":e.message)+" Nothing was deleted."; b.disabled = $("xDone").disabled = false; } };
 }
 function deleteSign(c, s, ex){   // ex: null when no export is needed, otherwise how it was exported
