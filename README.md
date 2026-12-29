@@ -12,3 +12,4 @@ The Forms tab prints the drop-off agreements and receives customer forms. Receiv
 
 ## Deleting records
 Customers and services are deleted with a reason and a technician's PIN. Binding work asks for an export first. Each deletion is kept in the deletion log on the Data page (`dlog` in the sync file) for at least 5 years after the last service.
+Exports go to `TopSheetz Bench exports/<customer>/`, with digital pre-service agreements as PDFs in a `Service agreements` subfolder. `AGREE` in `index.html` holds the wording of each agreement version: add new versions there and never edit one customers have signed.
