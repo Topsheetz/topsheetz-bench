@@ -9,3 +9,6 @@ New services are signed with a technician PIN and locked; changes become amendme
 
 ## Forms
 The Forms tab prints the drop-off agreements and receives customer forms. Received forms live under `forms` in the sync file; `normForm` in `index.html` defines the accepted shape and rebuilds every form from known fields. The website does not send forms yet.
+
+## Deleting records
+Customers and services are deleted with a reason and a technician's PIN. Binding work asks for an export first. Each deletion is kept in the deletion log on the Data page (`dlog` in the sync file).
