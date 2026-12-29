@@ -344,7 +344,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.27.0";
+const APP_VERSION = "1.28.0";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -790,6 +790,9 @@ function formUnsigned(s){   // "" when the set is fully signed
   if(!s.skier.age || s.skier.age<18){ if(!a.guardian || !a.gink) m.push(s.skier.age ? "parent or guardian signature" : "parent or guardian signature, if under 18"); }
   return m.join(", ");
 }
+// How long a deletion log entry must stay: 5 years after the (last) service. Entries from before this was stored count from the day of deletion.
+const logKeep = x=>{ if(/^\d{4}-\d\d-\d\d$/.test(x.keep||"")) return x.keep; const d = new Date(x.at||0); return (d.getFullYear()+5)+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const logExpired = x=>{ const d = new Date(); return logKeep(x) < d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 function mergeDb(db, inc){
   let added = 0, updated = 0;
   // deletions travel as tombstones {id: time deleted}
@@ -800,9 +803,9 @@ function mergeDb(db, inc){
   (inc.techs||[]).forEach(t=>{ db.techs = db.techs||[]; const i = db.techs.findIndex(x=>x.id===t.id); if(i<0) db.techs.push(t); else if((t.updatedAt||0)>(db.techs[i].updatedAt||0)) db.techs[i] = t; });
   (Array.isArray(inc.forms)?inc.forms:[]).forEach(r=>{ const f = normForm(r); if(!f) return; db.forms = db.forms||[]; const i = db.forms.findIndex(x=>x.id===f.id); if(i<0) db.forms.push(f); else if(f.updatedAt>(db.forms[i].updatedAt||0)) db.forms[i] = f; });
   if(db.forms) db.forms = db.forms.filter(f=>!db.tomb.forms[f.id]);
-  // the deletion log only grows; only test entries are ever cleared
+  // a deletion log entry can only be cleared once its 5 years are over, or if it came from a test
   (Array.isArray(inc.dlog)?inc.dlog:[]).forEach(x=>{ if(!x || !x.id) return; db.dlog = db.dlog||[]; if(!db.dlog.some(y=>y.id===x.id)) db.dlog.push(x); });
-  if(db.dlog) db.dlog = db.dlog.filter(x=>!(x.test && db.tomb.dlog[x.id]));
+  if(db.dlog) db.dlog = db.dlog.filter(x=>!(db.tomb.dlog[x.id] && (x.test || logExpired(x))));
   (inc.customers||[]).forEach(c=>{
     if(db.tomb.customers[c.id]) return;
     let cur = db.customers.find(x=>x.id===c.id) || samePerson(db.customers.filter(x=>!(inc.customers||[]).some(y=>y.id===x.id)), c);
@@ -1592,8 +1595,9 @@ function deleteSign(c, s, ex){   // ex: null when no export is needed, otherwise
 }
 function doDelete(cid, sid, a){
   const c = db.customers.find(x=>x.id===cid), s = sid && c && (c.services||[]).find(x=>x.id===sid); if(!c || (sid && !s)) return "This record was already deleted on another device.";
-  const now = Date.now(), list = s ? [s] : (c.services||[]);
-  db.dlog = db.dlog||[]; db.dlog.push({id:uid(), at:now, kind:s?"service":"customer", name:c.name, what:s?svcTitle(s):"", n:list.length, bind:list.filter(hasBinding).length, nos:list.map(x=>x.no).filter(Boolean), ...a, ...(c.test?{test:true}:{})});
+  const now = Date.now(), list = s ? [s] : (c.services||[]), last = list.map(x=>x.date||"").sort().pop() || today();
+  const keep = [keepUntil(last, 0), ...list.filter(x=>x.rd && x.rd.bind && x.snap).map(x=>keepUntil(x.date, x.snap.skier.age))].sort().pop();   // a signed binding record for a minor can need longer
+  db.dlog = db.dlog||[]; db.dlog.push({id:uid(), at:now, kind:s?"service":"customer", name:c.name, what:s?svcTitle(s):"", n:list.length, bind:list.filter(hasBinding).length, last:list.length?last:"", keep, nos:list.map(x=>x.no).filter(Boolean), ...a, ...(c.test?{test:true}:{})});
   if(s){ tomb("services", s.id); c.services = c.services.filter(x=>x.id!==s.id); c.updatedAt = now; }
   else { formsOnlyOf(c).forEach(f=>{ tomb("forms", f.id); db.forms = db.forms.filter(x=>x.id!==f.id); }); if(!hasCust(state.fid) && !(db.forms||[]).some(f=>f.id===state.fid)) state.fid = null;
     tomb("customers", c.id); if(c.shopifyId) tomb("customers", "shopify-"+c.shopifyId); db.customers = db.customers.filter(x=>x.id!==c.id); if(state.activeId===c.id){ state.activeId = null; clearBench(); } state.openId = null; }
@@ -1601,11 +1605,14 @@ function doDelete(cid, sid, a){
 }
 const EXP = {drive:"Exported to Google Drive", stated:"Technician confirmed the data was already exported", none:"No binding work, export not required"};
 function delLogCard(){ const D = (db.dlog||[]).slice().sort((x,y)=>y.at-x.at);
-  return `<div class="card"><h2>Deletion log</h2>${D.length?`<ul class="clean">${D.map(x=>`<li><b>${esc(x.name)}</b> <span class="tag">${x.kind==="service"?"service":"customer"}</span>${x.test?' <span class="tag">test</span>':""}
-      <div class="note">${x.kind==="service"?esc(x.what):esc(x.n)+" service"+(x.n===1?"":"s")+(x.nos&&x.nos.length?": "+esc(x.nos.join(", ")):"")}</div><div>Reason: ${esc(x.why)}</div><div class="note">Deleted by ${esc(x.by)}, ${esc(stamp(x.at))} · ${EXP[x.exp]||""}${/^https:\/\/drive\.google\.com\//.test(x.url||"")?` · <a href="${esc(x.url)}" target="_blank" rel="noopener">Open ↗</a>`:""}</div></li>`).join("")}</ul><button id="xLog">Save log (CSV)</button>`:'<p class="note">Nothing has been deleted.</p>'}
-    <p class="note">Shows who deleted a customer or service, when and why. Entries cannot be edited.</p></div>`; }
+  return `<div class="card"><h2>Deletion log</h2>${D.length?`<ul class="clean">${D.map(x=>`<li><b>${esc(x.name)}</b> <span class="tag">${x.kind==="service"?"service":"customer"}</span>${x.bind?' <span class="tag badtag">binding log</span>':' <span class="tag">no binding work</span>'}${x.test?' <span class="tag">test</span>':""}
+      <div class="note">${x.kind==="service"?esc(x.what):esc(x.n)+" service"+(x.n===1?"":"s")+(x.nos&&x.nos.length?": "+esc(x.nos.join(", ")):"")}</div><div>Reason: ${esc(x.why)}</div><div class="note">Deleted by ${esc(x.by)}, ${esc(stamp(x.at))} · ${EXP[x.exp]||""}${/^https:\/\/drive\.google\.com\//.test(x.url||"")?` · <a href="${esc(x.url)}" target="_blank" rel="noopener">Open ↗</a>`:""}</div><div class="note">${x.last?(x.kind==="service"?"Service date ":"Last service ")+esc(niceDate(x.last))+" · ":""}Keep until <b>${esc(niceDate(logKeep(x)))}</b>${x.kind==="customer" && x.bind?" · "+esc(x.bind)+" with binding work":""}</div></li>`).join("")}</ul><button id="xLog">Save log (CSV)</button>`:'<p class="note">Nothing has been deleted.</p>'}
+    ${D.some(x=>!x.test && logExpired(x))?`<button id="xOld">Clear entries past their keep date (${D.filter(x=>!x.test && logExpired(x)).length})</button>`:""}
+    <p class="note">Shows who deleted a customer or service, when and why. Entries cannot be edited, and are kept for 5 years after the last service. A signed binding record for a skier under 18 can be kept longer.</p></div>`; }
+function clearOldLog(){ const n = (db.dlog||[]).filter(x=>!x.test && logExpired(x)).length; askPin({title:"Clear old log entries", ok:"Clear entries", body:()=>`<p class="note">Permanently clears ${n} deletion log entr${n===1?"y":"ies"} past the keep date. Save the log first if you want a copy.</p>`,
+  onOk:()=>{ (db.dlog||[]).filter(x=>!x.test && logExpired(x)).forEach(x=>tomb("dlog", x.id)); db.dlog = db.dlog.filter(x=>x.test || !logExpired(x)); save(); renderData(); toast("Old entries cleared"); }}); }
 function saveDelLog(){ const q = v=>{ v = String(v==null?"":v); return '"'+(/^[=+\-@\t]/.test(v)?"'":"")+v.replace(/"/g,'""')+'"'; };
-  download("TopSheetz deletion log "+today()+".csv", "\ufeff"+[["Deleted","Type","Customer","Service","Services deleted","With binding work","Record numbers","Reason","Deleted by","Export","Export link"], ...(db.dlog||[]).slice().sort((x,y)=>x.at-y.at).map(x=>[stamp(x.at),x.kind,x.name,x.what,x.n,x.bind,(x.nos||[]).join(" "),x.why,x.by,EXP[x.exp],x.url])].map(r=>r.map(q).join(",")).join("\r\n"), "text/csv"); toast("Deletion log saved"); }
+  download("TopSheetz deletion log "+today()+".csv", "\ufeff"+[["Deleted","Type","Customer","Service","Services deleted","Binding log","With binding work","Last service","Keep until","Record numbers","Reason","Deleted by","Export","Export link"], ...(db.dlog||[]).slice().sort((x,y)=>x.at-y.at).map(x=>[stamp(x.at),x.kind,x.name,x.what,x.n,x.bind?"Yes":"No",x.bind,x.last||"",logKeep(x),(x.nos||[]).join(" "),x.why,x.by,EXP[x.exp],x.url])].map(r=>r.map(q).join(",")).join("\r\n"), "text/csv"); toast("Deletion log saved"); }
 
 /* ---------- service form section ---------- */
 function recSection(c, s, kind, amend){
@@ -2639,7 +2646,7 @@ function renderData(){
     <label class="check" style="cursor:pointer"><input type="file" id="zCsv" accept=".csv,text/csv" hidden><span class="btn" style="display:inline-flex;align-items:center">Load a Shopify CSV</span></label></div>
   <div class="card"><h2>Erase this device</h2><button class="danger" id="zWipe">Erase all customer records</button></div>
   <p class="note">TopSheetz Bench ${APP_VERSION}</p>`;
-  $("zBack").onclick = ()=>go("customers"); wireSetup(); if($("xLog")) $("xLog").onclick = saveDelLog;
+  $("zBack").onclick = ()=>go("customers"); wireSetup(); if($("xLog")) $("xLog").onclick = saveDelLog; if($("xOld")) $("xOld").onclick = clearOldLog;
   if($("zSync")) $("zSync").onclick = async ()=>{ await Sync.run(true); renderData(); };
   if($("zUnsync")) $("zUnsync").onclick = ()=>{ if(confirm("Turn off Google sync on this device? Records already here stay here.")){ Sync.off(); renderData(); toast("Sync turned off on this device"); } };
   paintSync();
@@ -2663,7 +2670,7 @@ function renderData(){
       save(); renderData(); toast(u+" orders linked, "+a+" new customers");
     } else toast("That file does not look like a Shopify customer or order export.");
   });
-  $("zWipe").onclick = ()=>{ if(confirm("Erase every customer and service record on this device? Save a transfer file first if you need a copy."+(Sync.on()?" Google sync will be turned off here; the copy in Google Drive is kept.":""))){ Sync.off(); db.customers=[]; db.tomb={}; delete db.forms; delete db.dlog; state.fid=null; fill=null; delete db.techs; delete db.shop; state.activeId=state.openId=null; clearBench(); save(); chip(); renderData(); toast("Records erased"); } };
+  $("zWipe").onclick = ()=>{ if(confirm("Erase every customer and service record on this device? Save a transfer file first if you need a copy."+(Sync.on()?" Google sync will be turned off here; the copy in Google Drive is kept.":(db.dlog||[]).some(x=>!x.test && !logExpired(x))?" The deletion log is erased too and sync is off, so save it first (Save log).":""))){ Sync.off(); db.customers=[]; db.tomb={}; delete db.forms; delete db.dlog; state.fid=null; fill=null; delete db.techs; delete db.shop; state.activeId=state.openId=null; clearBench(); save(); chip(); renderData(); toast("Records erased"); } };
 }
 
 /* ===================== START ===================== */
