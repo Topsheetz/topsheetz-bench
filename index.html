@@ -344,7 +344,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.29.0";
+const APP_VERSION = "1.29.1";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -1547,6 +1547,7 @@ function makePdf(items){   // items: {t:text, b:bold, s:size, gap} | {ink, label
   const line = (t,s,b,x)=>{ out.push(`BT /${b?"F2":"F1"} ${s} Tf ${x||X} ${y.toFixed(1)} Td ${str(t)} Tj ET`); }, need = h=>{ if(y-h<54) page(); };
   out.push(`q 92 0 0 ${LOGO_H} ${X} ${748-LOGO_H} cm /Im Do Q`); y = 748-LOGO_H-22;
   items.forEach(it=>{
+    if(it.keep) need(it.keep);   // starts a new page unless this much fits: keeps a sign-off in one piece
     if(it.rule){ need(16); y -= 4; out.push(`0.6 G 0.7 w ${X} ${y} m ${X+W} ${y} l S 0 G`); y -= 14; return; }
     if(it.ink!=null){ need(70); line(it.label,9,false); y -= 58; if(it.ink){ const cmd = it.ink.match(/[ML][\d.]+ [\d.]+/g)||[]; out.push("1.1 w 1 J 1 j "+cmd.map(c=>{ const [a,b] = c.slice(1).split(" "); return (X+a*0.6).toFixed(1)+" "+(y+54-b*0.6).toFixed(1)+(c[0]==="M"?" m":" l"); }).join(" ")+" S"); } out.push(`0.6 G 0.7 w ${X} ${y} m ${X+190} ${y} l S 0 G`); y -= 16; return; }
     const s = it.s||10, lead = s*1.35; let cur = ""; const L = [];
@@ -1563,17 +1564,19 @@ function makePdf(items){   // items: {t:text, b:bold, s:size, gap} | {ink, label
 }
 const custSets = (f,c)=> f.sets.map((s,i)=>({s,i})).filter(x=>f.review && f.review.links[x.i]===c.id);
 const formsOf = c=> liveForms().filter(f=>custSets(f,c).length);
+// The customer's part of a form that may be shared with family: their own sets, numbered as on the form.
+const ownForm = (f,c)=> ({...f, sets:custSets(f,c).map(({s,i})=>({set:i+1, ...s})), review:{...f.review, links:Object.fromEntries(custSets(f,c).map(({i})=>[i,c.id]))}});
 function agreementPdf(f, c){   // only this customer's own sets
   const o = [], kv = (l,v)=>{ if(!blank(v)) o.push({t:l+": "+v, gap:1}); }, A = AGREE[f.wording];
   o.push({t:"Pre-service agreement", b:1, s:17}, {t:"TopSheetz · "+LOCATIONS[0].phone+" · "+LOCATIONS[0].email, s:9, gap:8}); if(f.test) o.push({t:"TEST FORM: not a real customer agreement", b:1});
   kv("Submitted by",f.name); kv("Received",stamp(f.at)); kv("Order",f.order); kv("Phone",f.phone); kv("Email",f.email); kv("Address",f.address); kv("Agreement wording",f.wording||"not recorded"); kv("Form ID",f.id);
-  custSets(f,c).forEach(({s,i})=>{ const k = s.skier, b = s.boots, a = s.sign, un = formUnsigned(s); o.push({rule:1}, {t:"Set "+(i+1)+(formGear(s)?": "+formGear(s):""), b:1, s:13});
+  custSets(f,c).forEach(({s,i})=>{ const k = s.skier, b = s.boots, a = s.sign, un = formUnsigned(s), minor = a.guardian || a.gink || !k.age || k.age<18; o.push({rule:1}, {t:"Set "+(i+1)+(formGear(s)?": "+formGear(s):""), b:1, s:13});
     kv("Service",s.board?"Snowboard-NA":WANT[s.service]); kv("Skier or rider",k.name); kv("Age",k.age); kv("Weight",k.weightLb&&k.weightLb+" lb"); kv("Height",k.heightIn&&ftIn(k.heightIn)); kv("Skier type",k.type==null?"":FTYPE[k.type]);
     kv("Boots",[b.brand,b.model,b.size].filter(Boolean).join(" ")); kv("Boot sole length",b.bsl&&b.bsl+" mm"); kv("Boot sole type",b.sole); kv("Binding",s.gear.binding); kv("Length",s.gear.length); kv("Damage or past problems",s.damage); kv("What they need",s.reason);
     if(s.board || s.service==="none"){ o.push({t:"No binding work on this set, so no binding agreement was needed."}); return; }
     o.push({t:"", s:4}, {t:"Release of liability", b:1}, {t:A?A.release:"See the saved wording version named above."}, {t:"Initials: "+(a.init1||"not given"), gap:7}, {t:A?A.risk:"See the saved wording version named above.", b:1}, {t:"Initials: "+(a.init2||"not given"), gap:7}, {t:"About the work", b:1}, {t:A?A.about:"See the saved wording version named above.", gap:7},
-      {t:"I have read and agree: "+(a.agree?"Yes":"NOT TICKED")}, {t:"Skier’s name: "+(a.name||"not given")}, {ink:a.ink, label:"Skier’s signature"+(a.ink?"":" (not given)")});
-    if(a.guardian || a.gink || !k.age || k.age<18) o.push({t:"Parent or guardian: "+(a.guardian||"not given")}, {ink:a.gink, label:"Parent or guardian’s signature"+(a.gink?"":" (not given)")});
+      {t:"I have read and agree: "+(a.agree?"Yes":"NOT TICKED"), keep:115+(minor?95:0)+(un?45:0)}, {t:"Skier’s name: "+(a.name||"not given")}, {ink:a.ink, label:"Skier’s signature"+(a.ink?"":" (not given)")});
+    if(minor) o.push({t:"Parent or guardian: "+(a.guardian||"not given")}, {ink:a.gink, label:"Parent or guardian’s signature"+(a.gink?"":" (not given)")});
     if(un) o.push({t:"NOT FULLY SIGNED. Missing: "+un, b:1}); });
   return makePdf(o);
 }
@@ -1604,7 +1607,7 @@ async function exportToDrive(c, list, whole){
   const clean = v=>String(v||"").normalize("NFC").replace(/[^\p{L}\p{N} _.-]/gu,"").replace(/ +/g," ").trim(), at = today()+" "+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+" ";
   let dir = await find("appProperties has { key='benchCustomer' and value="+lit(c.id)+" }");
   if(!dir){ const base = clean(c.name)||"Customer"; let name = base; for(let i=2; i<50 && await find("name="+lit(name)+" and "+lit(root)+" in parents"); i++) name = base+" ("+i+")"; dir = await mk(name, root, {benchCustomer:c.id}); }
-  const data = {app:"topsheetz-bench-export", exported:d.toISOString(), customer:whole ? c : {...c, services:list}, forms:whole ? formsOnlyOf(c) : []};
+  const data = {app:"topsheetz-bench-export", exported:d.toISOString(), customer:whole ? c : {...c, services:list}, forms:formsOf(c).map(f=>ownForm(f,c))};
   const files = [[at+"Record.txt", new Blob(["\ufeff"+recordText(c,list)],{type:"text/plain"})], [at+"Full data.json", new Blob([JSON.stringify(data,null,1)],{type:"application/json"})], ...list.filter(isLocked).map(s=>[at+recFile(s), new Blob([recXlsx(s)],{type:XLSX})])];
   // Signed agreements get their own subfolder. Digital pre-service agreements are added once each; the signed post-service page is scanned in by hand.
   let sub = await find("name='Service agreements' and "+lit(dir.id)+" in parents"); if(!sub) sub = await mk("Service agreements", dir.id);
