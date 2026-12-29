@@ -336,12 +336,12 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.25.0";
+const APP_VERSION = "1.25.1";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
 const BSL_LABELS = ["≤230","231–250","251–270","271–290","291–310","311–330","331–350","≥351"];
-const CODES = "ABCDEFGHIJKLMNO";
+const CODES = "ABCDEFGHIJKLMNOP";
 const DIN = [
  [0.75,0.75,0.75,null,null,null,null,null],
  [1,0.75,0.75,0.75,null,null,null,null],
@@ -357,10 +357,12 @@ const DIN = [
  [null,null,7.5,7,6.5,6,5.5,5],
  [null,null,null,8.5,8,7,6.5,6],
  [null,null,null,10,9.5,8.5,8,7.5],
- [null,null,null,11.5,11,10,9.5,9]
+ [null,null,null,11.5,11,10,9.5,9],
+ [null,null,null,null,null,12,11,10.5]
 ];
-// Reference release torques per skier code [twist Nm, forward lean Nm] for the torque tester.
-const TORQUE = [[5,18],[8,29],[11,40],[14,52],[17,64],[20,75],[23,87],[27,102],[31,120],[37,141],[43,165],[50,194],[58,229],[67,271],[78,320]];
+// Reference release torques per skier code A to P [twist Nm, forward lean Nm]. Source: HEAD/Tyrolia Technical Manual 26/27, page 81.
+const TORQUE = [[8,29],[11,40],[14,52],[17,64],[20,75],[23,87],[27,102],[31,120],[37,141],[43,165],[50,194],[58,229],[67,271],[78,320],[91,380],[105,452]];
+const TORQUE_LOW = [5,18], TORQUE_HIGH = [121,520];   // the lines above A and below P, used only as range limits
 const W_MAX = [13,17,21,25,30,35,41,48,57,66,78,94,Infinity];   // kg upper bound for codes A..M
 const WLB_MAX = [29,38,47,56,66,78,91,107,125,147,174,209,Infinity]; // lb upper bound for codes A..M (chart's own imperial bands)
 const HIN_MAX = [58,61,65,70,76,Infinity];                        // inches upper bound for codes H..M: 4'10", 5'1", 5'5", 5'10", 6'4"
@@ -382,13 +384,14 @@ function dinCalc(inp){
   if(wi===0){ notes.push("At 29 lb (13 kg) or less the chart is used with no skier type or age correction."); }
   else {
     let t = inp.type;
+    if(t>=2 && wi<=2){ t = 1; notes.push("Type III is not used under 48 lb (22 kg); treated as Type II."); }
     if(t===-1 && wi<=1){ t = 0; notes.push("Type I− is not used at 38 lb (17 kg) or less; treated as Type I."); }
     idx += t;
     if(age<=9 || age>=50){ idx -= 1; notes.push("Age "+age+": moved up one line (lower setting)."); }
   }
   let over = false;
   if(idx<0) idx = 0;
-  if(idx>14){ idx = 14; over = true; }
+  if(idx>15){ idx = 15; over = true; }
   let col = BSL_BANDS.findIndex(m=>inp.bsl<=m), useCol = col;
   if(DIN[idx][col]==null){
     let best=-1;
@@ -431,7 +434,7 @@ const BINDINGS = [
  ["Armada","Warden 11",3.5,11],["Armada","Warden 13",4,13],["Armada","Strive 12",4,12],["Armada","Strive 14",5,14],
  ["Armada","Strive 16",7,16],["Armada","Shift 13",6,13],
  ["Tyrolia","SLR 4.5",0.75,4.5],["Tyrolia","SLR 7.5",2,7.5],["Tyrolia","SLR 10",3,10],["Tyrolia","SX 10",3,10],["Tyrolia","PR 11",3,11],
- ["Tyrolia","PRD 12",3.5,12],["Tyrolia","Attack 11",3,11],["Tyrolia","Attack 14",4,14],["Tyrolia","Attack 17",5,17],
+ ["Tyrolia","PRD 12",3.5,12],["Tyrolia","Attack 11",3,11],["Tyrolia","Attack 14",4,14],["Tyrolia","Attack 17",6,17],
  ["Tyrolia","Protector PR 11",3,11],["Tyrolia","Protector Attack 13",4,13],
  ["Head","SLR 7.5",2,7.5],["Head","SLR 10",3,10],["Head","Joy 9",2.5,9],["Head","PR 11",3,11],["Head","PRD 12",3.5,12],
  ["Head","Attack 11",3,11],["Head","Attack 14",4,14],
@@ -1356,7 +1359,7 @@ const addYears = (iso,n)=>{ const d = new Date(+iso.slice(0,4)+n, +iso.slice(5,7
 // Five years; for a skier under 18, two years past the 18th birthday when that is later (Ontario's limitation period waits for minors).
 const keepUntil = (iso, age)=> addYears(iso, Math.max(5, age>0 && age<18 ? 20-Math.floor(age) : 0));
 const median3 = a=> a.some(blank) ? null : a.slice().sort((x,y)=>x-y)[1];
-function testRange(code, i){ const k = CODES.indexOf(code); if(k<0) return null; const col = i%3===2 ? 1 : 0; return [TORQUE[Math.max(k-1,0)][col], TORQUE[Math.min(k+1,14)][col]]; }
+function testRange(code, i){ const k = CODES.indexOf(code); if(k<0) return null; const col = i%3===2 ? 1 : 0; return [(TORQUE[k-1]||TORQUE_LOW)[col], (TORQUE[k+1]||TORQUE_HIGH)[col]]; }
 function testRow(code, vals, i){ const h = median3(vals||[null]), r = testRange(code, i); return {h, r, p: h==null || !r ? "NOT DONE" : h>=r[0] && h<=r[1] ? "PASS" : "FAIL"}; }
 const splitBind = v=>{ v = (v||"").trim(); const b = BINDINGS.map(x=>x[0]).find(x=>v.toLowerCase().startsWith(x.toLowerCase()+" ")); if(b) return [b, v.slice(b.length+1)]; const k = v.indexOf(" "); return k>0 ? [v.slice(0,k), v.slice(k+1)] : [v,""]; };
 const skierDin = sk=>{ sk = sk||{}; const lb = skLb(sk), h = skIn(sk);
