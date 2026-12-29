@@ -348,7 +348,7 @@ main.fit{overflow:hidden;padding-top:.6rem;padding-bottom:.6rem}
 "use strict";
 /* ===================== REFERENCE DATA (no personal data lives in code) ===================== */
 /*LOGIC-START*/
-const APP_VERSION = "1.30.0";
+const APP_VERSION = "1.30.1";
 
 // ISO 11088 indicative release settings. Rows = skier code A..O, columns = boot sole length bands.
 const BSL_BANDS = [230,250,270,290,310,330,350,Infinity];
@@ -2690,10 +2690,13 @@ function renderAdmin(){
   $("v-admin").innerHTML = `${recSetupCard()}
   ${delLogCard()}
   <div class="card"><h2>Sync and transfer</h2><p class="note">Google sync, transfer files and Shopify imports.</p><button id="aData">Open sync and transfer</button></div>
-  <div class="card"><h2>Clear customer data</h2><p class="note">Erases every customer, service, form, technician and log entry on this device only. To delete one customer or service, open the customer.</p><button class="danger" id="zWipe">Erase all customer records</button></div>
+  <div class="card"><h2>Clear customer data</h2><p class="note">Erases every customer, service, form, technician and log entry on this device only. Needs a technician’s PIN. To delete one customer or service, open the customer.</p><button class="danger" id="zWipe">Erase all customer records</button></div>
   <p class="note">TopSheetz Bench ${APP_VERSION}</p>`;
   wireSetup(); $("aData").onclick = ()=>go("data"); if($("xLog")) $("xLog").onclick = saveDelLog; if($("xOld")) $("xOld").onclick = clearOldLog;
-  $("zWipe").onclick = ()=>{ if(confirm("Erase every customer and service record on this device? Save a transfer file first if you need a copy."+(Sync.on()?" Google sync will be turned off here; the copy in Google Drive is kept.":(db.dlog||[]).some(x=>!x.test && !logExpired(x))?" The deletion log is erased too and sync is off, so save it first (Save log).":""))){ Sync.off(); db.customers=[]; db.tomb={}; delete db.forms; delete db.dlog; state.fid=null; fill=null; delete db.techs; delete db.shop; state.activeId=state.openId=null; clearBench(); save(); chip(); renderAdmin(); toast("Records erased"); } };
+  // Needs a technician's PIN. A device with no technician yet has no signed records, so a plain yes is enough there.
+  $("zWipe").onclick = ()=>{ const warn = "Erase every customer and service record on this device? Save a transfer file first if you need a copy."+(Sync.on()?" Google sync will be turned off here; the copy in Google Drive is kept.":(db.dlog||[]).some(x=>!x.test && !logExpired(x))?" The deletion log is erased too and sync is off, so save it first (Save log).":""), run = ()=>{ Sync.off(); db.customers=[]; db.tomb={}; delete db.forms; delete db.dlog; state.fid=null; fill=null; delete db.techs; delete db.shop; state.activeId=state.openId=null; clearBench(); save(); chip(); renderAdmin(); toast("Records erased"); };
+    if(!techList().length){ if(confirm(warn)) run(); return; }
+    askPin({title:"Erase this device", ok:"Erase everything", body:()=>`<p>${esc(warn)}</p>`, onOk:run}); };
 }
 $("adminBtn").onclick = ()=>go("admin");
 function renderData(){
