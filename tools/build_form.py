@@ -91,13 +91,12 @@ def full():
         ws.conditional_formatting.add(f'K{t0}:L{ov}',CellIsRule(operator='equal',formula=[f'"{v}"'],font=Font(color=fc,bold=True),fill=PatternFill('solid',bgColor=bg)))
     w=wb.create_sheet('Customer agreement'); q=P(w,10.5); page(w,'Page 2 of 2')
     q.cell(1,8,'Customer agreement',True,size=18,box=False,col=G); q.cell(9,10,'Record no.',True,SAGE); q.cell(11,12,'{{no}}'); q.nxt(26)
-    q.cell(1,12,'DRAFT WORDING: these lines only show which points must be covered. The binding maker’s current approved text replaces them before anyone signs.',True,WARM,'7A3E12'); q.nxt(32)
     q.cell(1,2,'Customer',True,SAGE); q.cell(3,7,'{{cust}}'); q.cell(8,9,'Date',True,SAGE); q.cell(10,12,'{{wdate}}',nf=DT); q.nxt(20)
     q.head('Settings to check against the numbers on your bindings'); C=[(1,3),(4,6),(7,9),(10,12)]
     q.row([(*c,t) for c,t in zip(C,['Left toe','Left heel','Right toe','Right heel'])],18,b=True,fill=SAGE,al='center')
     q.row([(*c,'{{%s}}'%t) for c,t in zip(C,['flt','flh','frt','frh'])],24,b=True,al='center',size=13,nf='0.0#')
     q.head('Please read and initial each line')
-    for i,t in enumerate(['My weight, height, age, skier type and boot details on this record are accurate.','I have been warned that skiing and snowboarding carry risks, and I accept those risks.','I understand that bindings will not release or hold in every situation, cannot prevent every injury and do not guarantee my safety.','I release the shop and the binding maker from liability and damages, as set out in the approved agreement.','The numbers showing on my bindings match the settings listed above.','I was shown how to use the equipment properly.','For new bindings, I received the maker’s instructions. (Write N/A if not new.)','I will look after the equipment and have it checked again if my weight, ability or boots change.'],1):
+    for i,t in enumerate(['My weight, height, age, skier type and boot details on this record are accurate.','I have been warned that skiing and snowboarding carry risks, and I accept those risks.','I understand that bindings will not release or hold in every situation, cannot prevent every injury and do not guarantee my safety.','I release TopSheetz and the binding maker from liability for injury, loss or damage from using this equipment, as far as the law allows.','The numbers showing on my bindings match the settings listed above.','I was shown how to use the equipment properly.','For new bindings, I received the maker’s instructions. (Write N/A if not new.)','I will look after the equipment and have it checked again if my weight, ability or boots change.'],1):
         q.cell(1,1,str(i),True,al='center'); q.cell(2,10,t); q.cell(11,12,None); q.nxt(34)
     q.head('Signatures')
     for lab in ['Customer','Parent or guardian (if under 18)']:
