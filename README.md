@@ -11,5 +11,8 @@ New services are signed with a technician PIN and locked; changes become amendme
 The Forms tab prints the drop-off agreements and receives customer forms. Received forms live under `forms` in the sync file; `normForm` in `index.html` defines the accepted shape and rebuilds every form from known fields. The website does not send forms yet.
 
 ## Deleting records
-Customers and services are deleted with a reason and a technician's PIN. Binding work asks for an export first. Each deletion is kept in the deletion log on the Data page (`dlog` in the sync file) for at least 5 years after the last service.
+Customers and services are deleted with a reason and a technician's PIN. Binding work asks for an export first. Each deletion is kept in the deletion log in Admin (`dlog` in the sync file) for at least 5 years after the last service.
 Exports go to `TopSheetz Bench exports/<customer>/`, with digital pre-service agreements as PDFs in a `Service agreements` subfolder. `AGREE` in `index.html` holds the wording of each agreement version: add new versions there and never edit one customers have signed.
+
+## Admin
+Tap the logo. Technicians, the test device, the deletion log and clearing this device live there; new record-keeping tools that are not part of a tune belong there too.
