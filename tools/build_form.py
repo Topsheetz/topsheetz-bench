@@ -95,9 +95,10 @@ def full():
     q.head('Settings to check against the numbers on your bindings'); C=[(1,3),(4,6),(7,9),(10,12)]
     q.row([(*c,t) for c,t in zip(C,['Left toe','Left heel','Right toe','Right heel'])],18,b=True,fill=SAGE,al='center')
     q.row([(*c,'{{%s}}'%t) for c,t in zip(C,['flt','flh','frt','frh'])],24,b=True,al='center',size=13,nf='0.0#')
-    q.head('Please read and initial each line')
-    for i,t in enumerate(['My weight, height, age, skier type and boot details on this record are accurate.','I have been warned that skiing and snowboarding carry risks, and I accept those risks.','I understand that bindings will not release or hold in every situation, cannot prevent every injury and do not guarantee my safety.','I release TopSheetz and the binding maker from liability for injury, loss or damage from using this equipment, as far as the law allows.','The numbers showing on my bindings match the settings listed above.','I was shown how to use the equipment properly.','For new bindings, I received the maker’s instructions. (Write N/A if not new.)','I will look after the equipment and have it checked again if my weight, ability or boots change.'],1):
-        q.cell(1,1,str(i),True,al='center'); q.cell(2,10,t); q.cell(11,12,None); q.nxt(34)
+    q.head('Please read before signing')
+    q.cell(1,12,'Care and testing. The details I gave for this record are accurate, and I understand my settings are based on them. The numbers on my bindings match those listed above, and page 1 shows whether a release test was done. I have been shown how to use the equipment and given the maker’s instructions for any new bindings. I will store and maintain my equipment properly, and have the bindings rechecked if my weight, ability or boots change.'); q.nxt(76)
+    q.cell(1,9,'I understand that bindings will not release or hold in every situation, cannot prevent every injury and do not guarantee my safety.',True); q.cell(10,12,'Initials: ____________',al='center'); q.nxt(44)
+    q.cell(1,9,'Release of liability. I have been warned that skiing and snowboarding carry risks, and I accept those risks. I release TopSheetz and the binding maker from liability for injury, loss or damage from using this equipment, as far as the law allows.'); q.cell(10,12,'Initials: ____________',al='center'); q.nxt(70)
     q.head('Signatures')
     for lab in ['Customer','Parent or guardian (if under 18)']:
         q.cell(1,3,lab+': name',True,SAGE); q.cell(4,12,None); q.nxt(30)
